@@ -25,3 +25,10 @@ def calls(client, anthropic, cursor, user_name):
     cursor.execute(sql)
     # ok: va-llm-output-to-dangerous-sink-py
     cursor.execute("SELECT 1")
+
+
+def calls_with_params(client, params):
+    # ok: va-llm-call-without-max-tokens-py
+    client.chat.completions.create(**params)
+    # ok: va-llm-call-without-max-tokens-py
+    client.responses.create(model="x", **params)

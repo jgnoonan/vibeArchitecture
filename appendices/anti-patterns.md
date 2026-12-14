@@ -273,6 +273,16 @@ async function canAccess(userId, resourceId) {
 
 ---
 
+### The Open Backend-as-a-Service Table
+
+**What it looks like:** A Supabase or Firebase app where the browser queries the database directly, and tables were created without row-level security (or with security rules left at `allow read, write: if true`). It works perfectly in testing.
+
+**Why it's bad:** The anon key is in the JavaScript you ship, so anyone can use it. With RLS off, any visitor can read, change, or delete every row in the table, with no login and no trace in your app's own code.
+
+**Do this instead:** Enable RLS (or security rules) on every table, collection, and bucket; deny by default; write per-user policies; keep the service key on the server; test signed out and as a second user. See `guides/data/schema-design.md`.
+
+---
+
 ### No Data Validation at the Database Level
 
 **What it looks like:** All validation is in application code. The database accepts anything.
@@ -514,6 +524,26 @@ echo "checks passed ✅"
 ---
 
 ## AI and Agent Anti-Patterns
+
+### Installing the Package the AI Invented
+
+**What it looks like:** The assistant writes `import { verify } from "jwt-secure-verify"` and you run the install it suggests without looking the package up.
+
+**Why it's bad:** Models invent plausible package names. Attackers register those names (slopsquatting), so the install succeeds and runs their code on your machine and in your build.
+
+**Do this instead:** Find the package in the official registry under that exact name, confirm it is the one intended and has real history, and use an install cooldown. See `guides/security/supply-chain.md`.
+
+---
+
+### The Unsupervised Coding Agent
+
+**What it looks like:** The coding agent runs with every command auto-approved, in a shell that holds production database credentials and a deploy token, and reads whatever the repository, its dependencies, and the web hand it.
+
+**Why it's bad:** One wrong command, or one instruction hidden in a README or web page it read, and the agent drops a table, pushes to production, or sends your keys somewhere, at machine speed and with your permissions.
+
+**Do this instead:** Least-permission mode, a sandbox for auto-approved commands, development credentials only, your confirmation for anything destructive, and the same review for agent-written changes as for anyone's. See `guides/security/coding-agent-safety.md`.
+
+---
 
 ### God Agent
 

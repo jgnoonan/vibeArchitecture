@@ -11,7 +11,9 @@ rules:
     metadata:
       va_rules: [DATA-012]
       confidence: MEDIUM
-    pattern-regex: (?i)\b\w*(price|amount|balance|total|cost|fee|subtotal|salary|payout|refund)\w*\s+(float|float4|float8|real|double\s+precision|double)\b
+    # Money words must be whole snake_case/camelCase words: feedback_score,
+    # coffee_strength and total_distance are not money.
+    pattern-regex: '(?i)(?<![A-Za-z0-9_])"?(?:(?:\w+_)?(?:price|amount|balance|cost|costs|fee|fees|subtotal|salary|payout|refund|(?:grand|order|invoice|cart|line)_?total)(?:_\w+)?|total|(?-i:[a-z][A-Za-z0-9]*(?:Price|Amount|Balance|Cost|Fee|Fees|Subtotal|Salary|Payout|Refund)(?![a-z])\w*))"?\s+(float|float4|float8|real|double\s+precision|double)\b'
 
   - id: va-timestamp-without-time-zone
     languages: [generic]
@@ -26,7 +28,10 @@ rules:
     metadata:
       va_rules: [DATA-011]
       confidence: HIGH
-    pattern-regex: '(?im)(^\s*"?\w+"?\s+|\badd\s+column\s+(if\s+not\s+exists\s+)?"?\w+"?\s+|\btype\s+)timestamp\b(?!\s*(\(\d\))?\s*with\s+time\s+zone)'
+    # A column definition, not a column *named* timestamp in a query: the
+    # word before it is not a SQL keyword and what follows is a column
+    # constraint, a comma, a closing paren or the end of the line.
+    pattern-regex: '(?im)(^\s*(?!(?:where|and|or|on|by|select|set|having|when|then|else|not|as|from|in|is|between|like|group|order|distinct|case|end|returning|values|cast)\b)"?\w+"?\s+|\badd\s+column\s+(if\s+not\s+exists\s+)?"?\w+"?\s+|\btype\s+)timestamp\b(?:\s*\(\d\))?(?!\s*with\s+time\s+zone)(?=\s*(?:,|\)|;|$|--|not\b|null\b|default\b|primary\b|unique\b|references\b|check\b|without\b|constraint\b|generated\b|using\b))'
 
   - id: va-migration-blocking-index
     languages: [generic]

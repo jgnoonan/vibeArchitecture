@@ -81,17 +81,32 @@ The mobile application security standard and its companion testing guide. The mo
 The published specifications for X3DH, PQXDH, the Double Ratchet, and — since October 2025 — SPQR (Sparse Post-Quantum Ratchet) and the resulting Triple Ratchet, which adds ongoing post-quantum key updates rather than only a post-quantum handshake. The reference patterns for end-to-end encrypted messaging. Read these before designing any E2EE protocol; see `guides/security/cryptography.md`.
 
 **NIST post-quantum standards** — [csrc.nist.gov/projects/post-quantum-cryptography](https://csrc.nist.gov/projects/post-quantum-cryptography)
-FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), and FIPS 205 (SLH-DSA, the hash-based signature scheme), plus HQC, selected in 2025 as a second key-encapsulation mechanism to back up ML-KEM. These are the standardized post-quantum algorithms behind hybrid key agreement.
+FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), and FIPS 205 (SLH-DSA, the hash-based signature scheme), plus HQC, selected in 2025 as a second key-encapsulation mechanism to back up ML-KEM. These are the standardized post-quantum algorithms behind hybrid key agreement. NIST IR 8547 (final, October 2026) sets the migration timeline.
+
+**OWASP API Security Top 10** — [owasp.org/www-project-api-security](https://owasp.org/www-project-api-security/)
+The API-specific risk list (2023 edition, still current): broken object- and function-level authorization, unrestricted resource consumption, and unsafe consumption of third-party APIs. Mapped in `appendices/standards-mapping.md`.
 
 ---
 
 ## AI and Agent Security
 
 **OWASP GenAI Security Project** — [genai.owasp.org](https://genai.owasp.org)
-Home of the LLM Top 10 (2026 edition), the Top 10 for Agentic Applications (2026), and related cheat sheets on agentic threats and MCP security. `guides/multi-agent/llm-security.md` and `guides/multi-agent/agentic-security.md` map both lists to this framework's rules.
+Home of the LLM Top 10 (2026 edition), the Top 10 for Agentic Applications (2026), and related cheat sheets on agentic threats and MCP security. `guides/multi-agent/llm-security.md` and `guides/multi-agent/agentic-security.md` map both lists to this framework's rules. Its [resources page](https://genai.owasp.org/resources/) also carries the 2026 releases worth reading once you run agents in production: Securing Agentic Applications (v2), the GenAI Red Teaming Manual, and the GenAI Data Security Best Practices series.
+
+**OWASP AI Security Verification Standard (AISVS)** — [owasp.org/www-project-artificial-intelligence-security-verification-standard-aisvs-docs](https://owasp.org/www-project-artificial-intelligence-security-verification-standard-aisvs-docs/)
+The self-assessable verification standard for AI systems: the AI counterpart of ASVS and MASVS, with chapters on agentic systems and MCP. Use it as the checklist when a customer asks how your AI features were verified.
+
+**OWASP Agentic Skills Top 10** — [owasp.org/www-project-agentic-skills-top-10](https://owasp.org/www-project-agentic-skills-top-10/)
+Security risks specific to agent skill packages (instructions and scripts an agent loads on demand). Read it before installing third-party skills, and before publishing your own. The related OWASP MCP Top 10 is still in beta.
+
+**CISA and partners — "Careful Adoption of Agentic AI Services"** — [cisa.gov](https://www.cisa.gov/resources-tools/resources/careful-adoption-agentic-ai-services)
+Joint government guidance on adopting agents in stages with least privilege. A useful baseline when a security team asks what "safe enough" looks like for an agent rollout.
+
+**OpenSSF — Security-Focused Guide for AI Code Assistant Instructions** — [best.openssf.org](https://best.openssf.org/Security-Focused-Guide-for-AI-Code-Assistant-Instructions.html)
+The Open Source Security Foundation's guidance on what to put in an AI coding assistant's instruction files. The closest external peer to this framework; worth comparing against your own rules.
 
 **NIST AI 600-1: Generative AI Profile** — [nist.gov/itl/ai-risk-management-framework](https://www.nist.gov/itl/ai-risk-management-framework)
-The companion to the AI Risk Management Framework 1.0. Practical, numbered lists of GenAI-specific risks and suggested actions — the closest thing to a checklist for "have we thought about this?"
+The companion to the AI Risk Management Framework 1.0 (still the current final version; a 2.0 draft is out for comment until 8 February 2027). Practical, numbered lists of GenAI-specific risks and suggested actions — the closest thing to a checklist for "have we thought about this?"
 
 **Model Context Protocol specification** — [modelcontextprotocol.io/specification](https://modelcontextprotocol.io/specification)
 The spec itself, including the authorization section (OAuth 2.1 resource servers, resource indicators) and tool annotations. Read the current revision before building or vetting an MCP server; see `guides/multi-agent/mcp-tool-patterns.md`.

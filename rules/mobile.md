@@ -1,6 +1,6 @@
 # Mobile Rules
 
-> Applies to: Shared tier and above, when building native or cross-platform mobile apps (iOS, Android, React Native, Flutter).
+> Applies to: Shared tier and above, when building native or cross-platform mobile apps (iOS, Android, React Native, Flutter). The Secure Storage section applies at every tier, Personal included.
 > For detailed explanations: see `guides/security/mobile-security.md`
 > Standards baseline: **OWASP MASVS v2** is the mobile analog of ASVS — self-assess against it, and use the companion **MASTG** test guide to verify. See `appendices/standards-mapping.md`.
 
@@ -45,7 +45,7 @@
 
 ## Accessibility
 
-- Support Dynamic Type / font scaling and TalkBack / VoiceOver. Mobile accessibility rules in `rules/accessibility.md` apply here too.
+- Support Dynamic Type / font scaling and TalkBack / VoiceOver. At Public tier and above the mobile rules in `rules/accessibility.md` apply in full.
 
 ## Common AI-Generated Mistakes
 

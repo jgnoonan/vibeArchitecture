@@ -1,10 +1,10 @@
 # LLM Security (OWASP LLM Top 10)
 
-> This guide maps common LLM application risks to vibeArchitecture rules, following the OWASP Top 10 for LLM Applications **2026** (published 4 August 2026 by the OWASP GenAI Security Project). Read it when building apps that call AI APIs, use RAG, or expose chat interfaces. For agents that call tools, run in loops, or drive browsers, read `guides/multi-agent/agentic-security.md` (OWASP Agentic Top 10) alongside this one.
+> This guide maps common LLM application risks to vibeArchitecture rules, following the OWASP Top 10 for LLM Applications **2026** (published 3 August 2026 by the OWASP GenAI Security Project). Read it when building apps that call AI APIs, use RAG, or expose chat interfaces. For agents that call tools, run in loops, or drive browsers, read `guides/multi-agent/agentic-security.md` (OWASP Agentic Top 10) alongside this one.
 
 For compact rules, see `rules/multi-agent.md` and `guides/security/input-validation.md`.
 
-Reference: [OWASP Top 10 for LLM Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/) — part of the [OWASP GenAI Security Project](https://genai.owasp.org).
+Reference: [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/) (the older [owasp.org project page](https://owasp.org/www-project-top-10-for-large-language-model-applications/) may still show the previous edition) — part of the [OWASP GenAI Security Project](https://genai.owasp.org).
 
 **What changed in 2026:** Prompt Injection and Sensitive Information Disclosure stay at #1 and #2. Excessive Agency moved up to #3, reflecting how much damage a hijacked *agent* can do compared with a hijacked chatbot. System Prompt Leakage was broadened to Hidden Context Exposure — it now covers tool definitions, retrieved documents, and injected context, not just the system prompt. The remaining entries keep their substance but their ranking shifted; the numbering below is the published 2026 order (LLM01 Prompt Injection through LLM10 Improper Output Handling).
 
@@ -77,7 +77,7 @@ Reference: [OWASP Top 10 for LLM Applications](https://owasp.org/www-project-top
 
 **What it is:** The model produces confidently wrong or hallucinated information that users, or your downstream code, trust for medical, legal, financial, or safety-critical decisions — or produces synthetic content that readers mistake for human-made.
 
-**Rules:** Cross-check factual claims against authoritative data. Display confidence boundaries and sources. Never let the model be the sole authority for compliance or billing calculations. Tell users when they are talking to a bot or reading AI-generated content (`rules/privacy.md`; a legal duty for EU users under `rules/compliance.md`, EU AI Act). For generated images, audio, and video, attach content credentials (C2PA manifests) and use the provider's watermarking where available — these are provenance signals, not tamper-proof guarantees, but the EU AI Act expects machine-readable marking where feasible.
+**Rules:** Cross-check factual claims against authoritative data. Display confidence boundaries and sources. Never let the model be the sole authority for compliance or billing calculations. Tell users when they are talking to a bot or reading AI-generated content (`rules/privacy.md`; a legal duty for EU users under `rules/compliance.md`, EU AI Act). For generated images, audio, and video, attach content credentials (C2PA manifests) and use the provider's watermarking where available — these are provenance signals, not tamper-proof guarantees, but the EU AI Act expects machine-readable marking where feasible. If your feature generates images, audio, or video, also build safeguards against sexual depictions of real people and any sexual depiction of minors: since 2 December 2026 the EU AI Act prohibits AI systems that generate such material (`rules/compliance.md`, EU AI Act).
 
 ---
 

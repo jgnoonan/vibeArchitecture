@@ -121,3 +121,49 @@ function prefs(filter, count) {
   // ruleid: va-token-in-web-storage
   localStorage.setItem("supabase.auth.token", count);
 }
+
+// --- 1.7.0: variants and false positives found in review ---
+const TOKEN_KEY = "app.credentials";
+function storageConstKey(t, theme) {
+  // ruleid: va-token-in-web-storage
+  localStorage.setItem(TOKEN_KEY, t);
+  // ruleid: va-token-in-web-storage
+  localStorage.setItem(authTokenKey, t);
+  // ok: va-token-in-web-storage
+  localStorage.setItem(THEME_KEY, theme);
+}
+
+function compareNotSecrets(a, b, nextPageToken, prevPageToken, image, expectedDigest, req, secret) {
+  // ok: va-timing-unsafe-compare-js
+  if (nextPageToken !== prevPageToken) {}
+  // ok: va-timing-unsafe-compare-js
+  if (a.mac == b.mac) {}
+  // ok: va-timing-unsafe-compare-js
+  if (image.digest != expectedDigest) {}
+  // ruleid: va-timing-unsafe-compare-js
+  if (crypto.createHmac("sha256", secret).update(req.rawBody).digest("hex") === req.headers["x-sig"]) {}
+}
+
+function randomnessNotSecrets(PRESETS, n) {
+  // ok: va-insecure-random-secret-js
+  const preset = PRESETS[Math.floor(Math.random() * n)];
+  // ok: va-insecure-random-secret-js
+  const resetDelayMs = Math.random() * 500;
+  // ruleid: va-insecure-random-secret-js
+  const sessionId = Math.random().toString(36);
+  // ruleid: va-insecure-random-secret-js
+  const otp = Math.floor(Math.random() * 1e6);
+}
+
+const { verify, sign } = require("jsonwebtoken");
+function jwtDestructured(t, k) {
+  // ruleid: va-jwt-verify-without-algorithms-js
+  verify(t, k);
+  // ok: va-jwt-verify-without-algorithms-js
+  verify(t, k, { algorithms: ["ES256"] });
+}
+
+function compareApiKey(user, key) {
+  // ruleid: va-timing-unsafe-compare-js
+  if (user.apiKey == key) {}
+}

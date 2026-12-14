@@ -19,4 +19,5 @@ rules:
           - pattern: '$NAME: Mapped[float] = mapped_column(...)'
       - metavariable-regex:
           metavariable: $NAME
-          regex: (?i).*(price|amount|balance|total|cost|fee|subtotal|salary|payout|refund).*
+          # Whole snake_case words: feedback_rating and total_distance are not money.
+          regex: (?i)^(?:(?:\w+_)?(?:price|amount|balance|cost|costs|fee|fees|subtotal|salary|payout|refund|(?:grand|order|invoice|cart|line)_?total)(?:_\w+)?|total)$

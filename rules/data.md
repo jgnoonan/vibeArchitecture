@@ -51,11 +51,11 @@
 
 ## Sensitive Data
 
-- Enable encryption at rest. Most managed databases offer this — turn it on.
+- Turn on encryption at rest wherever your managed database offers it (most do, at no cost); it is required at Business tier and above (`rules/security.md`).
 - Know where sensitive data lives. Track which tables and columns contain personal, financial, or other protected information.
 - Don't log sensitive data. Query logs, application logs, and error reports must not contain passwords, credit card numbers, SSNs, or health information.
 - When deleting sensitive data, confirm it's actually gone — not just soft-deleted and still queryable, not sitting in retained backups indefinitely. A soft-delete flag does NOT satisfy a user's deletion request. If you store personal data about real people, see `rules/privacy.md` for data-subject deletion and retention obligations.
-- At Business tier, consider envelope encryption via your platform's KMS for high-sensitivity fields you must store (government IDs, third-party access tokens). Whole-database encryption at rest protects against stolen disks; field-level encryption also protects against leaked backups and over-broad query access. See `rules/compliance.md` for the full Regulated-tier treatment.
+- At Business tier, consider envelope encryption via your platform's KMS for high-sensitivity fields you must store (third-party access tokens, bank details; storing government IDs makes the project Regulated). Whole-database encryption at rest protects against stolen disks; field-level encryption also protects against leaked backups and over-broad query access. See `rules/compliance.md` for the full Regulated-tier treatment.
 
 ## Migrations
 
@@ -65,4 +65,4 @@
 - Test migrations against realistic data volumes. A migration that takes 2 seconds on a test database can lock a production table for 20 minutes.
 - Use the non-blocking form of every DDL statement in production (Postgres): `CREATE INDEX CONCURRENTLY`; `ADD CONSTRAINT ... NOT VALID` then `VALIDATE CONSTRAINT`; add `NOT NULL` via a `CHECK (col IS NOT NULL) NOT VALID` + validate, then `SET NOT NULL` (Postgres 12+ skips the rescan); and set `lock_timeout` (e.g., 5 seconds) so a migration that can't get its lock fails fast instead of queueing behind — and blocking — live traffic. See `guides/data/schema-design.md`.
 - Run migrations as a separate deploy step, never at application startup; guard DDL that a later migration renames or drops (conditional checks / DO-blocks) so re-runs are safe; add a "migrate twice" CI test (full chain, then again, fail on any error). See `guides/data/schema-design.md` (Migration Runners and Re-runs).
-- If more than one application instance can start at once, wrap the migration run in a database advisory lock (or your platform's equivalent). Two instances racing the same migration corrupt state or crash-loop together.
+- Wrap the migration run in a database advisory lock (or your platform's equivalent), so two deploy jobs, or a platform that can only migrate at startup, never run the same migration at once. Racing migrations corrupt state or crash-loop together.

@@ -1,6 +1,6 @@
 # vibeArchitecture
 
-**Framework version:** 1.6.0
+**Framework version:** 1.7.0
 
 Architectural guidance for AI-assisted development. This file is the entry point — read it first, follow the instructions below.
 
@@ -9,6 +9,8 @@ Architectural guidance for AI-assisted development. This file is the entry point
 If this is the first session, ensure the project is configured correctly:
 
 - **Add `vibeArchitecture/` to the project's `.gitignore` — unless it was installed as a git submodule.** The framework is a development tool, not part of the project's codebase. If the folder was copied in (the default), add a line with `vibeArchitecture/` to the project's root `.gitignore` file (create the file if it doesn't exist). If it is a submodule (a `.gitmodules` entry exists), leave it tracked. Do this before any other work. Never gitignore `PROJECT_PROFILE.md`, `CLAUDE.md`, or `AGENTS.md` — those belong to the project.
+- **If `vibeArchitecture/` is missing, stop and say so.** A fresh clone, a teammate's machine, a cloud agent, or CI will not have a gitignored folder. If the project's `CLAUDE.md` / `AGENTS.md`, `PROJECT_PROFILE.md`, or `.va/` point here and the folder is absent: do not guess at the rules. Tell the user, and offer to fetch the release the project was set up with — `git clone --depth 1 --branch v$(cat .va/VERSION) https://github.com/jgnoonan/vibeArchitecture.git vibeArchitecture` when `.va/VERSION` exists, otherwise the latest release tag. Fetch a tag, never the moving `main` branch.
+- **With collaborators or CI, prefer a pinned install.** When more than one person, a cloud agent, or CI works on the project, recommend installing the framework as a git submodule (or a pinned fetch in the setup script) instead of a gitignored copy, so everyone gets the same version without a manual step.
 - **The project profile lives at the project root.** When generated, `PROJECT_PROFILE.md` is saved in the project root directory (next to `vibeArchitecture/`), NOT inside the `vibeArchitecture/` folder. This way the profile is committed to the project's repository while the framework itself is not.
 
 ## Step 2: Check for a Project Profile
@@ -27,10 +29,10 @@ Look for `PROJECT_PROFILE.md` in the **project root** (the parent directory of `
 
 Read `rules/_index.md` to determine which rule files apply based on the project's tier (recorded in `PROJECT_PROFILE.md`). Load those rule files. They are compact and designed to fit within context limits — load all that apply for the tier. Note the conditional rules:
 - `rules/privacy.md` loads when the app stores personal data about other people, or any users are in the EU / UK / California (data-subject-rights overlay — applies from Shared upward, independent of tier)
-- `rules/system-design.md` loads when `experience_level` is `experienced` or architecture complexity is detected
-- `rules/multi-agent.md` loads when `ai_usage` is `single-llm` or `multi-agent`
-- `rules/mobile.md` loads when building native mobile apps (iOS, Android, React Native, or Flutter)
-- `rules/compliance.md` loads in full at Regulated tier; at Public tier and above it also loads when EU users interact with an AI feature — only the EU AI Act section applies below Regulated
+- `rules/system-design.md` loads at Business tier and above, when `experience_level` is `experienced` or architecture complexity is detected
+- `rules/multi-agent.md` loads from Shared tier upward when `ai_usage` is `single-llm` or `multi-agent`; its Cost Controls section applies at every tier
+- `rules/mobile.md` loads from Shared tier upward when building native mobile apps (iOS, Android, React Native, or Flutter); its Secure Storage section applies at every tier
+- `rules/compliance.md` loads in full at Regulated tier; below it, single sections load on their own triggers (hosted-checkout payments, an AI feature with EU or US users, installable software sold in the EU, customers asking for SOC 2) — see "Compliance Sections Below Regulated" in `rules/_index.md`
 - `guides/operations/*` (cost management, day-2 operations, email deliverability, internationalization) are not tier-gated rules, but consult them from Public tier upward when the topic comes up
 
 ### Confirm what's active before writing code
@@ -43,7 +45,7 @@ Once the rules are loaded, state it back to the user in two or three lines **bef
 
 > Example: *"Active guardrails: **Public** tier (anyone can sign up) + **privacy overlay** (you're storing names and emails). Loaded rules: universal, security, data, testing, api, accessibility, privacy. I'll follow these as I build — tell me if the tier looks off."*
 
-This is a self-check, not busywork: if you can't name the loaded rules, you haven't loaded them. Re-confirm whenever the project's scope changes materially — a new data type (payments, health), a wider audience, or a new platform can change the tier or trigger the overlay.
+This is a self-check, not busywork: if you can't name the loaded rules, you haven't loaded them. Re-confirm whenever the project's scope changes materially — a new data type (payments, health), a wider audience, or a new platform can change the tier or trigger the overlay. `intake/tier-definitions.md` is the single source for what raises a tier.
 
 ### Set up automated checks
 
@@ -65,6 +67,7 @@ As you help the user build their project:
 - **A task is done when `.va/check push` exits 0** (once checks are installed). Report the real result, not a summary of it. If a check fails, fix the cause. Never use `--no-verify`, skip variables, skipped or deleted tests, loosened thresholds, or edits to check configuration to get to green; if you believe a check is wrong, stop and explain why to the user.
 - **When a change introduces something a check covers, wire the check in the same change.** First migration: set `MIGRATE_CMD` and `TEST_DB_CMD`. First code generation: `CODEGEN_CMD`. First release build: `RELEASE_CMD` with an SBOM and the release-artifact test. First user-facing UI at Public tier: accessibility lint. First push notification, email, SMS or webhook to a third party: the payload-allowlist test (`checks/invariant-tests/`). Say in one sentence what the check protects; if the user declines, record the gap in the profile.
 - **When you fix a bug, add the test or check that fails on the broken version** and passes on the fix.
+- **Before adding a dependency, check that it exists and is the one you mean.** Look the package up on its registry: the exact name, the publisher, recent releases. AI assistants invent plausible package names and attackers register them (and look-alike names of real ones). If you cannot confirm it, say so instead of installing it.
 - When a rule prevents something the user asks for, explain WHY in plain language
 - When you're unsure about an architectural decision, say so — don't guess
 - Surface the relevant checklist at the right time:

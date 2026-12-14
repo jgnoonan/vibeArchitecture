@@ -39,9 +39,10 @@ def read_config(root):
     p = root / ".va" / "config.sh"
     if p.exists():
         for line in p.read_text().splitlines():
-            m = re.match(r"^([A-Z_]+)=(['\"])(.*)\2\s*$", line.strip())
+            # Quoted or bare values, with an optional trailing comment.
+            m = re.match(r"^([A-Z_]+)=(?:(['\"])(.*?)\2|([^\s#]*))\s*(?:#.*)?$", line.strip())
             if m:
-                cfg[m.group(1)] = m.group(3)
+                cfg[m.group(1)] = m.group(3) if m.group(2) else m.group(4)
     return cfg
 
 

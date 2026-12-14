@@ -34,7 +34,7 @@ Automated checks and the rules they enforce (`rules/verification.toml` ids; `che
 | Check | Enforces | Runs in | Blocks | Evidence |
 |-------|----------|---------|--------|----------|
 | secrets (gitleaks) | UNI-002, UNI-020 | pre-commit, pre-push, CI | yes | CI run logs (va-check-logs artifact) |
-| va-rules (Semgrep) | 70+ pattern rules for this tier | pre-push, CI | yes (new findings) | baseline: N entries, expires YYYY-MM-DD |
+| va-rules (Semgrep) | the vibeArchitecture pattern rules installed for this tier (count: `ls .va/semgrep/*/*.yaml`, or `.va/check doctor`) | pre-push, CI | yes (new findings) | baseline: N entries, expires YYYY-MM-DD |
 | deps (osv-scanner) | UNI-016, UNI-019, SEC-082 | pre-push, CI, weekly | yes | osv-scanner.toml exceptions: N, each with ignoreUntil |
 | tests-db | TEST-021, DATA-013, SEC-053 | CI | yes | fails if the database is unavailable |
 | house rule: no raw debug print | none | n/a | n/a | **no check yet: gap** |

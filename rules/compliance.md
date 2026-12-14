@@ -1,8 +1,8 @@
 # Compliance Rules
 
-> Applies to: Regulated tier. Exception: the EU AI Act section applies at Public tier and above whenever EU users interact with an AI feature. For everyday privacy obligations (GDPR/CCPA data-subject rights) below Regulated tier, see `rules/privacy.md`.
-> Deployment detail (BAAs, residency) and full timelines, thresholds, and reporting clocks: `guides/infrastructure/regulated-deployment.md` (Regulatory Timelines, checked August 2026).
-> This file covers architectural implications of common regulations. It is NOT legal advice. Consult a qualified professional for your specific regulatory obligations. Dates were checked in August 2026; regulations move — verify before relying on any of them.
+> Applies to: Regulated tier. Below it, single sections load on their own triggers (PCI DSS for hosted-checkout payments, EU AI Act, US AI and State Laws, EU Cyber Resilience Act, SOC 2): see "Compliance Sections Below Regulated" in `rules/_index.md`. For everyday privacy obligations (GDPR/CCPA data-subject rights) below Regulated tier, see `rules/privacy.md`.
+> Deployment detail (BAAs, residency) and full timelines, thresholds, and reporting clocks: `guides/infrastructure/regulated-deployment.md` (Regulatory Timelines, checked December 2026).
+> This file covers architectural implications of common regulations. It is NOT legal advice. Consult a qualified professional for your specific regulatory obligations. Dates were checked in December 2026; regulations move — verify before relying on any of them.
 
 ## General Principles
 
@@ -45,14 +45,15 @@ If your application handles Protected Health Information (PHI):
 - Maintain a risk analysis (required document; it drives audit-log retention and control choices).
 - Keep required documentation (policies, procedures, risk analyses, BAAs) 6 years from creation or last effective date.
 - Breach notification: individuals within 60 days of discovery; HHS within 60 days if ≥500 individuals (otherwise annual log); media when >500 residents of a state are affected.
-- The HIPAA Security Rule NPRM (January 2025) would make MFA, encryption, asset inventory, annual audits, and 72-hour restore mandatory; proposed, not final — build to it now anyway. Status: `guides/infrastructure/regulated-deployment.md`.
+- The HIPAA Security Rule NPRM (January 2025) would make MFA, encryption, asset inventory, annual audits, and 72-hour restore mandatory; still proposed as of December 2026 (HHS now targets July 2027) — build to it now anyway. Status: `guides/infrastructure/regulated-deployment.md`.
+- Right of access: the 2026 Privacy Rule final rule cuts the response time for record requests to 15 days (from 30) and lets individuals direct ePHI to an app they choose; build the export path to that now (compliance expected July 2027; dates in the guide).
 
 ## PCI DSS (Payment Card Data)
 
 If your application handles card numbers, PCI DSS v4.0.1 applies (all v4.0 requirements mandatory since 31 March 2025):
 
 - **Strongly prefer not handling card data at all.** Use Stripe, Square, Braintree, or another PCI-compliant processor.
-- Even iframe/redirect merchants (SAQ A) must meet 6.4.3 (inventory, authorize, integrity-check every payment-page script) and 11.6.1 (detect unauthorized changes to payment-page headers and content).
+- Iframe/redirect merchants (SAQ A) must confirm the page hosting the payment iframe or redirect is not susceptible to script attacks. 6.4.3 (inventory, authorize, integrity-check every payment-page script) and 11.6.1 (detect unauthorized changes to payment-page headers and content) left SAQ A in 2025 but are the practical way to show it, and stay mandatory for SAQ A-EP and SAQ D.
 - If you must handle card data: segment the cardholder data environment (CDE) from the rest of the network.
 - Never store CVV/CVC, full magnetic stripe data, or PINs, even encrypted.
 - If storing card numbers: encrypt, restrict access, log all access, maintain a key-management process.
@@ -69,7 +70,7 @@ If your application processes personal data of EU residents:
 - Data protection by design in architecture decisions.
 - Appoint a DPO if required (large-scale processing of sensitive data).
 - Cross-border transfers need a mechanism: adequacy decision, EU-US Data Privacy Framework, or Standard Contractual Clauses (`guides/infrastructure/regulated-deployment.md`).
-- The Digital Omnibus GDPR amendments are proposed, not law; track, don't build to them yet.
+- The Digital Omnibus GDPR amendments are still proposed as of December 2026 (the Council's October position keeps the current definition of personal data; Parliament has not voted); track, don't build to them yet.
 
 ## Children's Data (COPPA and equivalents)
 
@@ -80,15 +81,16 @@ If your service is directed at US children under 13, or you have actual knowledg
 - A written information security program with a named coordinator, risk assessments, and proportionate safeguards.
 - Biometric identifiers and government IDs count as personal information.
 - Outside the US: GDPR digital consent age is 16 (member states may lower to 13); the UK Age Appropriate Design Code applies to services likely accessed by under-18s.
+- Age signals: where an app store or device passes an age or parental-consent signal, consume and honor it (Texas requires this of app developers; California follows from 2027), and make feeds, autoplay, and companion-chatbot features switchable by age (`guides/infrastructure/regulated-deployment.md`).
 
 ## EU AI Act (AI Systems Serving EU Users)
 
 If EU users interact with an AI system in your application (full phase-in table in the guide):
 
-- **Prohibited practices (in force since 2 February 2025):** no emotion recognition in workplaces/schools, social scoring, manipulative techniques exploiting vulnerabilities, or untargeted facial-image scraping for the EU market.
+- **Prohibited practices (in force since 2 February 2025):** no emotion recognition in workplaces/schools, social scoring, manipulative techniques exploiting vulnerabilities, or untargeted facial-image scraping for the EU market; since 2 December 2026 also no generating child sexual abuse material or non-consensual intimate imagery, so image, video, and audio generators need technical safeguards against it.
 - **AI-literacy duty (Art. 4, since February 2025):** document what your AI features do, their limits, and who is responsible.
 - **GPAI model obligations (since 2 August 2025):** mainly for model providers; fine-tuning and redistributing a model can make you one.
-- **Transparency (Art. 50, LIVE since 2 August 2026):** tell users when they interact with AI unless obvious; disclose AI-generated or manipulated content (text published to inform the public, images, audio, video, deepfakes), machine-readably where feasible (`guides/multi-agent/llm-security.md`, LLM09).
+- **Transparency (Art. 50, LIVE since 2 August 2026):** tell users when they interact with AI unless obvious; disclose AI-generated or manipulated content (text published to inform the public, images, audio, video, deepfakes), machine-readably where feasible (`guides/multi-agent/llm-security.md`, LLM09). The grace period for marking output of systems already on the market ended 2 December 2026; follow the Commission's Art. 50 guidelines and Code of Practice.
 - **High-risk stand-alone systems (Annex III, deferred to 2 December 2027):** hiring, credit, education access, essential services, law enforcement, and similar. If your feature touches one, stop and get professional advice; the deferral moves the deadline, not the work.
 - **High-risk AI in regulated products (Annex I, deferred to 2 August 2028).**
 - Know your role: **providers** (build or substantially modify) carry heavier obligations than **deployers** (use); building on a model API usually makes you a deployer of the model and possibly a provider of your system.
@@ -97,22 +99,22 @@ If EU users interact with an AI system in your application (full phase-in table 
 
 No federal AI statute yet; watch for preemption. If you serve US users with AI features, check at least:
 
-- **Colorado AI Act (SB 24-205, effective 30 June 2026):** duty of care, impact assessments, consumer notice, and appeal path for high-risk AI in consequential decisions.
+- **Colorado ADMT law (SB 26-189, which replaced the Colorado AI Act; obligations from 1 January 2027):** for automated decision-making in consequential decisions: notice at the point of interaction, a plain-language explanation within 30 days of an adverse decision, data access and correction, human review on request, developer documentation for deployers, 3-year records. Attorney General rules and a pending court case may shift enforcement.
 - **Texas TRAIGA (effective 1 January 2026):** prohibited harmful uses; disclosure when consumers interact with AI in healthcare and government contexts.
 - **California SB 243 companion chatbots (effective 1 January 2026):** disclose AI, self-harm protocols, minor protections; annual reporting from July 2027.
-- **California AI Transparency Act (SB 942, amended by AB 853; operative 2 August 2026, in force):** covered generative-AI providers with >1M monthly users provide latent and manifest disclosures and a free public detection tool; hosting-platform obligations from 1 January 2027.
-- **CCPA ADMT regulations (adopted September 2025, phasing in through 2027):** pre-use notice, opt-out, access to the logic. See `rules/privacy.md` (Data-Subject Rights).
-- Illinois, Utah, New York City, and others have narrower AI hiring/disclosure laws; if you automate employment decisions, assume one applies.
+- **California AI Transparency Act (SB 942, amended by AB 853 and SB 1000; in force):** since SB 1000 (30 September 2026) there is no 1M-user threshold: anyone offering a publicly accessible generative-AI system in California provides latent and manifest disclosures and a disclosure verification tool; large-platform provenance duties from 1 January 2027.
+- **CCPA ADMT regulations (adopted September 2025, ADMT duties apply from 1 January 2027):** pre-use notice, opt-out, access to the logic; risk-assessment and cybersecurity-audit filings phase in from April 2028. See `rules/privacy.md` (Data-Subject Rights).
+- Illinois, Utah, New York City, and others have narrower AI hiring/disclosure laws, and more states' chatbot, employment-decision, and frontier-model laws take effect during 2027 (table in the guide); if you automate employment decisions, assume one applies.
 
 ## AI Governance References
 
-When asked "what framework do you follow for AI risk": **NIST AI RMF 1.0** (Govern / Map / Measure / Manage) with **NIST AI 600-1** (Generative AI Profile), and **ISO/IEC 42001** (certifiable AI management system) for enterprise evidence. Security mappings: `appendices/standards-mapping.md` (OWASP LLM Top 10 and Agentic Top 10).
+When asked "what framework do you follow for AI risk": **NIST AI RMF 1.0** (Govern / Map / Measure / Manage; a 2.0 draft is out for comment until 8 February 2027, so remap only when it is final) with **NIST AI 600-1** (Generative AI Profile), and **ISO/IEC 42001** (certifiable AI management system) for enterprise evidence. Security mappings: `appendices/standards-mapping.md` (OWASP LLM Top 10, Agentic Top 10, and AISVS).
 
 ## EU Cyber Resilience Act (Software Sold into the EU)
 
 Applies to "products with digital elements" on the EU market, including installable software (desktop, mobile, libraries, firmware, on-prem); pure SaaS is largely out of scope unless it is a remote data-processing component of such a product. In force since 10 December 2024.
 
-- **Reporting obligations from 11 September 2026**, including for products already on the market: actively exploited vulnerabilities and severe incidents need a 24-hour early warning, 72-hour notification, and 14-day final report via the ENISA platform to your national CSIRT. Runbook first (`guides/reliability/incident-response.md`).
+- **Reporting obligations in force since 11 September 2026**, including for products already on the market: actively exploited vulnerabilities and severe incidents need a 24-hour early warning and a 72-hour notification, then a final report (within 14 days of a fix being available for a vulnerability; within one month of the notification for an incident), filed through ENISA's Single Reporting Platform to your coordinating CSIRT. The runbook must exist now (`guides/reliability/incident-response.md`).
 - **Full application 11 December 2027:** secure-by-default, SBOM (`guides/security/supply-chain.md`), coordinated vulnerability disclosure, security updates for the support period (≥5 years unless product life is shorter), conformity assessment (self-assessment for most; third-party for "important"/"critical" classes), CE marking.
 
 ## SOC 2 (SaaS / Service Organizations)

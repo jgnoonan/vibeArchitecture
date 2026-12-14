@@ -41,12 +41,12 @@ Fix the cause. The pre-commit and pre-push hooks exist so problems are found in 
 
 ## Baselines (adopting checks on an existing codebase)
 
-Run `.va/check baseline` once. It records today's Semgrep findings in `.va/baselines/semgrep.json`, each with an expiry date (180 days by default). From then on only new findings block. The file can only shrink:
+Run `.va/check baseline` once. It records today's Semgrep findings in `.va/baselines/semgrep.json`, each with an expiry date (180 days by default). From then on only new findings block. The file is meant to shrink:
 
 - `python3 .va/baseline.py prune .va/logs/semgrep-full.json --baseline .va/baselines/semgrep.json` removes fixed entries.
-- Adding entries needs `accept` with `--reason` and `--expires`. It shows up in code review as a diff to this file.
+- Adding entries needs `accept` with `--reason` and `--expires` (at most 365 days ahead). The agent hooks ask you before an agent runs `accept` or `.va/check baseline`, and every addition shows up in code review as a diff to this file. Nothing else stops an addition, so review that diff.
 
-When an entry expires, its finding blocks again.
+When an entry expires, its finding blocks again. An entry with no expiry, or one that cannot be read, counts as expired.
 
 ## Branch protection (the part that actually enforces)
 
@@ -55,6 +55,8 @@ Hooks can be skipped, but a required status check on the server can't. On GitHub
 ```bash
 gh api -X POST repos/{owner}/{repo}/rulesets --input .va/github-ruleset.json
 ```
+
+The required check runs the pull request's own copy of `.va/`, so a pull request that weakens the checks still passes them. With more than one contributor, make changes to the checks need a second person: copy `.va/CODEOWNERS.example` to `.github/CODEOWNERS`, put the owners in, and turn on "Require review from Code Owners" for the default branch.
 
 This needs admin rights on the repo, and a paid plan for private repos. Business and Regulated tiers must have it; `.va/check doctor` reports whether it's in place. On GitLab, turn on **Pipelines must succeed** for merge requests.
 

@@ -8,7 +8,7 @@
 
 - Assume every external call can fail (database, API, file, DNS, email) and handle the failure path, not just success.
 - Classify every external dependency as **hard** (app can't function without it) or **soft** (degrade gracefully); hard gets the strongest protection, soft fails silently with a fallback (`guides/reliability/failure-modes.md`).
-- Never assume a service working now will be working in five minutes.
+- Decide a dependency is available at the moment of each call, never from a check made at startup or minutes ago.
 
 ## Timeouts
 
@@ -62,6 +62,11 @@ See `guides/reliability/resilience-patterns.md` (Health Checks).
 - **Deep check:** verifies critical dependencies (database, cache, essential APIs) for monitoring; keep it fast.
 - Health checks don't require authentication, so the public one stays shallow; expose the deep check (which maps your dependencies) only on an internal path, port, or load-balancer target.
 - Never report healthy when a critical dependency is unreachable.
+
+## Running Instances
+
+- Run at least two instances of every request-serving service, in different zones where the platform offers them; a single instance is an outage on every crash and deploy.
+- Shut down gracefully: on `SIGTERM` stop taking new requests, finish in-flight work within the platform's grace period, close pools and queue consumers, then exit.
 
 ## Disaster Recovery
 

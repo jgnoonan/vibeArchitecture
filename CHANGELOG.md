@@ -2,6 +2,68 @@
 
 All notable changes to vibeArchitecture are documented here. The framework uses [Semantic Versioning](https://semver.org/) for its documentation releases.
 
+## [1.7.0] - 2026-12-14
+
+Hardening and currency release. The 1.6.0 checks had several ways to pass when they should fail; those are closed. Standards and regulatory content is re-checked against publisher sources (December 2026), tier determination has a single source, and the ChatGPT GPT option is retired. What to do when upgrading: `UPGRADING.md`.
+
+### Changed tier rules (re-run intake if these apply to you)
+
+- **Card or bank details that reach your own servers, and government-issued IDs, now make a project Regulated** (was "at least Business" in the questionnaire, `BOOTSTRAP.md` and the skill). Payments taken only through a hosted checkout (Stripe Checkout or similar) do not change the tier; they load the PCI section of `rules/compliance.md`
+- **Health data makes a project Regulated unless it is only the builder's own data**
+- **Downtime impact:** only "Critical" raises the tier (to at least Business); "Serious" is recorded
+- `intake/tier-definitions.md` is the single source for the decision table; the questionnaire, `BOOTSTRAP.md` and the skill condense it and say so
+
+### Fixed (checks)
+
+- **Agent guard** (`.va/hooks/guard.sh`): multi-line commands, tabs and line continuations are now matched (a `--no-verify` on the second line of a command was allowed); quoted flags, `sh -c` / `bash -c` / `eval` wrappers, git aliases, flags held in a variable and command substitution are caught; `.claude/settings.local.json`, `.git/config`, `.git/hooks`, the whole `.va` and `.githooks` folders (not only files inside them) and every `va-*.yml` workflow are protected, case-insensitively; `VA_BASE=` and `git config --remove-section core` are denied; growing the baseline and writing a suppression through the shell ask first; more suppression markers are recognised (`# type: ignore`, `pragma: no cover`, `xfail`, `it.todo`, `biome-ignore`, `shellcheck disable`). False denies removed: reading `core.hooksPath`, `git log -n`, `git commit -uno`, `SKIP=` without git, text that only mentions a flag, `fit(` in Python, edits that keep an existing suppression. `PowerShell` and `Shell` tools are handled. Tests: 37 to 93 cases
+- **`.va/check`**: a project command that exits 3 was recorded "not applicable" and the run passed; any non-zero exit now fails. `git commit -a`, `-am` and `git commit <path>` were not secret-scanned at pre-commit (the hook's temporary index was discarded); they are now. CI is detected before `.va/config.sh` is read and on more systems (Azure Pipelines, Jenkins, TeamCity, Buildkite, Bitbucket, CodeBuild). An unknown step name in `VA_SKIP` is an error. The migration check covers every migrations directory, ignores tool bookkeeping files (Drizzle `meta/`, Prisma `migration_lock.toml`), and warns loudly when there is no base commit
+- **`checks/install.sh`**: `--update` re-derived the tier, defaulted to Shared and removed higher-tier rules; it now keeps the installed tier (`VA_TIER` in `.va/config.sh`). Tier lines written as `- **Tier:** Business` or `**Tier:** 4 (Business)` are read, and an unreadable one stops the install. A `.gitignore` without a final newline is no longer corrupted. An existing `core.hooksPath` (husky, lefthook) is left alone with instructions, and existing hooks that would stop running are reported. A settings file with comments no longer aborts the install halfway. Workflow triggers use the default branch, not the branch the checks were added on
+- **Baselines** (`.va/baseline.py`): `--expires` must be a real date at most 365 days ahead; an entry without a readable expiry counts as expired; Semgrep `HIGH` and `CRITICAL` findings block (registry packs use them)
+- **Pre-push hook**: `VA_BASE` from the environment is ignored; a tag on an already-pushed commit can be pushed from any checkout
+- **Semgrep rules**: false positives on ordinary code removed (webhook HMAC checks, pydantic DTOs, fixed-host URLs, pagination tokens, columns such as `feedback_score`, `WHERE timestamp > now()`, sanitized HTML, `EncryptedSharedPreferences`), and missed variants added (SQL built in a variable then passed, `promisify(exec)`, `spawn("sh", ["-c", x])`, `asyncio.create_subprocess_shell`, named `verify` imports, `requests.Session()`, constant storage keys). Sanitizer name checks no longer accept `unsafe…` / `invalid…`; the Dockerfile rule looks at each stage. Still 83 rules, about 100 new fixture lines
+- **Templates**: `uv` 0.13.15 and mise v2026.12.8 (both older pins have security advisories), osv-scanner 2.7.1, semgrep 1.189.0 (no Intel Mac binaries after 1.182: use Docker there), zizmor 1.33.1, shellcheck 0.12.0, mise-action v5.6.0, claude-code-action v1.0.298 with `--permission-mode default`; the AI review workflow skips Dependabot PRs and refuses a moved release tag (`.va/COMMIT`); GitLab default-branch pipelines pass a diff base; `.va/CODEOWNERS.example`; the header smoke test checks the redirect target, cookie attributes and takes `SMOKE_AUTH_HEADER`. `scripts/sync.sh --check` fails when template pins drift from the ones this repository runs
+
+### Changed (standards and regulations, checked December 2026)
+
+- **Passwords** (`rules/security.md`, authentication guide, `BOOTSTRAP.md`): NIST SP 800-63B-4 requires 15 characters when the password is the only factor and allows 8 only with MFA (was "8 minimum, 15+ recommended")
+- **OWASP Top 10:2025**: SSRF maps to A01, not A02. **RateLimit headers**: still an Internet-Draft and the syntax changed (`a`/`w`). **SLSA v1.2** (Source Track). **NIST IR 8547** final. **RFC 10024** for X25519MLKEM768. **WebAuthn Level 3**. **OWASP LLM Top 10 2026** date corrected
+- New mappings and reading: OWASP API Security Top 10, OWASP AI Security Verification Standard, OWASP Agentic Skills Top 10, OWASP MCP Top 10 (beta), CISA agentic AI guidance, OpenSSF guide for AI code assistant instructions. NIST AI RMF 1.0 stays the cited version; a 2.0 draft is on the watch list
+- **EU Cyber Resilience Act** reporting is in force (11 September 2026), with the final-report clocks corrected and routing through ENISA's Single Reporting Platform. **EU AI Act**: prohibition on generating CSAM or non-consensual intimate imagery (2 December 2026), end of the Art. 50 marking grace period, machinery moved out of the Annex I examples
+- **PCI DSS**: SAQ A no longer lists 6.4.3 / 11.6.1 (eligibility requires confirming the page is not susceptible to script attacks). **HIPAA**: Security Rule still proposed (July 2027 target); new Privacy Rule 15-day access bullet. **Accessibility**: Section 508 cites WCAG 2.0; EN 301 549 v4.1.1 moves to WCAG 2.2
+- **US**: the Colorado AI Act was replaced (SB 26-189, obligations from 1 January 2027); California AI Transparency Act threshold removed; CCPA ADMT dates; more state privacy laws; app-store and device age signals. **UK**: complaint channel under the Data (Use and Access) Act
+- Several of these rest on secondary sources because official pages refused automated access; they are worded conservatively and listed in the Regulatory Timelines section of `guides/infrastructure/regulated-deployment.md` with the dates to re-check next
+
+### Added
+
+- **Rules every project gets** (`rules/universal.md`, "Untrusted Input"): parameterized queries, input validation at the boundary, no shell or `eval` with input, output encoding, nothing secret in the client, and row-level security for backend-as-a-service used from the client (UNI-046 to UNI-051). The Personal tier previously had none of these
+- **Coding-agent safety** (UNI-052 to UNI-055, `guides/security/coding-agent-safety.md`): least-permission mode, no production credentials in the agent's shell, treat what the agent reads as untrusted, review agent pull requests like any other
+- **Slopsquatting**: check that a package the AI proposes exists and is the intended one before installing it. **Rollback** at every tier (UNI-045). **Two instances** and **graceful shutdown** as canonical rules (REL-041, REL-042); `BOOTSTRAP.md` and the checklists already stated them
+- **Compliance sections below Regulated** (`rules/_index.md`): PCI for hosted-checkout payments, EU AI Act, US AI and state laws, Cyber Resilience Act and SOC 2 load on their own triggers. LLM cost controls and mobile secure storage apply at every tier
+- **Claude Code plugin marketplace** (`.claude-plugin/marketplace.json`): install and update the skill with two commands
+- `UPGRADING.md`; glossary entries for the checks vocabulary; three anti-patterns; issue templates for Semgrep rule reports and missing topics; "Pull requests from AI agents" in `CONTRIBUTING.md`; `guard-macos` runs in its own workflow
+- New matrix entries: COMP-073, COMP-074, PRIV-030 (663 rules classified)
+
+### Changed
+
+- **README** restructured around three install paths, with a "What you need" box for the checks and an honest statement of Semgrep language coverage (mostly JavaScript/TypeScript and Python). Install commands name the release tag instead of `main`. Token table re-measured at 1.7.0
+- **`examples/before-and-after.md`** rewritten: the "with" version broke several of the framework's own rules (account enumeration, a JWT returned to the client, bcrypt truncation, no rate limiting, hand-rolled auth). It now leads with an auth library configuration and shows real check output on the naive version
+- **`SECURITY.md`** rewritten: the installer, hooks, scripts and CI templates run on user machines and are in scope
+- **`BOOTSTRAP.md`**: CSRF and security headers at Shared (matching the rules), payment-webhook rule, definition of done, how to obtain the checks, profile block fields. **`ARCHITECT.md`**: what to do when the `vibeArchitecture/` folder is missing (teammates, CI, cloud agents), and a pinned install recommended with collaborators
+- **Skill**: activation triggers moved into the frontmatter `description`, `license` and `metadata.version` added, Claude.ai install path updated
+- **Integrations**: Devin Desktop (formerly Windsurf), Antigravity alongside Gemini CLI, Claude Code reading `AGENTS.md` natively, `.agents/skills/` as an install target, Cursor noted as also known as Grok Build (it reads `.claude/` skills and hooks: install one copy). MCP guide updated to the 2026-07-28 revision (issuer validation is the client's job; Tasks is an extension; stateless protocol)
+- Rule wording: main-branch protection applies with collaborators or from Public tier; encryption at rest, migrations at startup, CORS and Cache-Control duplicates reconciled; vague rules made concrete (secret rotation, secret-access logging)
+- Releases go through a pull request and the merge commit is tagged (`CONTRIBUTING.md`)
+
+### Removed
+
+- **ChatGPT custom GPT** (Vibe Code Guardian, `CodeGuardian/`, README Option A): OpenAI retired custom GPTs in December 2026
+- `integrations/cursorrules` (deprecated `.cursorrules` template) and the Roo Code row (extension shut down)
+
+### Known limits
+
+- The guard remains a guardrail for an honest agent: variable indirection and obfuscated commands can still get past it, and Cursor's edit interception is not wired. The required status check on the server is what enforces
+- The matrix does not yet check that a rule marked "pattern" has its Semgrep rule installed at that rule's tier; the new Personal-tier input rules (UNI-046 to UNI-049) are "review" until the Shared-tier Semgrep rules are also installed at Personal
+
 ## [1.6.0] - 2026-09-27
 
 Enforcement release: the rules gain automated checks that verify committed code, in the places a CI practitioner expects (git hooks, CI, a required status check), using standard scanners. Replaces the unimplemented "progressive guards" proposal.

@@ -130,7 +130,16 @@ CREATE POLICY tenant_isolation ON projects
 SET LOCAL app.tenant_id = '<tenant uuid from session>';
 ```
 
-Now a query that forgets `WHERE tenant_id = ...` returns nothing instead of everything. Note that table owners and superusers bypass RLS by default — connect your app as a non-owner role. Supabase apps get this for free through its RLS-based auth model.
+Now a query that forgets `WHERE tenant_id = ...` returns nothing instead of everything. Note that table owners and superusers bypass RLS by default — connect your app as a non-owner role.
+
+**Supabase, Firebase, and other backends the client talks to directly.** Here row-level security (Firebase: security rules) is not an extra layer; it is the only access control there is. The anon key ships inside your web or mobile app, so anyone can use it to query the database:
+
+- Turn RLS on for **every** table, including ones you think are harmless, and add policies afterwards. A table with RLS off is readable and writable by any visitor. A table with RLS on and no policy returns nothing, which is the safe failure.
+- Write policies against the signed-in user (`auth.uid() = user_id`), for reads *and* for inserts, updates, and deletes. Do the same for storage buckets.
+- The service-role key (Firebase: the admin SDK credential) bypasses all of it. It belongs on a server or in an edge function, never in client code or a public-prefixed environment variable.
+- Test it the way an attacker would: query each table signed out, then signed in as a second user who should see none of the first user's rows.
+
+Supabase's auth model is built on RLS, but nothing turns it on for you when you create a table with SQL or a migration.
 
 **When to give a tenant its own schema or database ("siloed"):** a contract or regulation demands physical separation, one huge tenant is a noisy neighbor, or a customer needs their own region/backup schedule. Silos cost you migrations that run N times, N connection pools, and per-tenant monitoring — so make the decision per tenant, not globally, and keep the shared model for everyone else.
 

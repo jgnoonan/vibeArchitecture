@@ -10,10 +10,6 @@
 #                                     integrations/android-studio/AGENTS.md
 #                                     integrations/cursor/vibeArchitecture.mdc  (mdc frontmatter + AGENTS body)
 #
-# NOTE: integrations/cursorrules is intentionally NOT generated. The legacy
-# .cursorrules format does not support the `@./...` import used in AGENTS.md,
-# so it carries a standalone prose instruction and is maintained by hand.
-#
 # Usage:
 #   ./scripts/sync.sh          # apply sync
 #   ./scripts/sync.sh --check  # exit 1 if anything would change (for CI)
@@ -27,7 +23,7 @@ case "${1:-}" in
   "") ;;
   --check) CHECK=true ;;
   -h|--help)
-    sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   *)
@@ -127,6 +123,8 @@ This skill is the Cursor edition of vibeArchitecture. To install:
 1. Copy the `CursorSkill/vibe-architecture/` folder from the repo into `~/.cursor/skills/vibe-architecture/` (personal) or `.cursor/skills/vibe-architecture/` (project-scoped)
 2. Cursor discovers skills in those directories automatically; see the Cursor docs for Agent Skills if your version needs the skill enabled or imported
 
+Current Cursor versions (also known as Grok Build) read `.claude/skills/` as well. Install one copy only: if the Claude skill is already in `.claude/skills/`, do not add this one.
+
 When the full framework is also present in a project as `vibeArchitecture/`, prefer reading `vibeArchitecture/ARCHITECT.md` and `vibeArchitecture/guides/` for deeper context beyond the compact `references/` files in this skill.
 EOF
 )
@@ -176,20 +174,40 @@ else
   fi
 fi
 
-# --- 5. GPT instruction length ---
-# The custom GPT's instruction field is capped at 8000 characters. Fail before
-# someone pastes a truncated version into the GPT builder.
-GPT_INSTRUCTIONS="$ROOT/CodeGuardian/gpt-instructions.md"
-GPT_LIMIT=8000
-if [[ -f "$GPT_INSTRUCTIONS" ]]; then
-  GPT_CHARS=$(wc -m < "$GPT_INSTRUCTIONS" | tr -d ' ')
-  if [[ "$GPT_CHARS" -gt "$GPT_LIMIT" ]]; then
-    echo "CodeGuardian/gpt-instructions.md is $GPT_CHARS characters; the GPT builder limit is $GPT_LIMIT." >&2
+# --- 5. Other places that repeat the version or a pin ---
+# The skill's frontmatter version and the release tag in the README's install
+# commands follow the framework version.
+if [[ -n "$ARCHITECT_VERSION" ]]; then
+  META_VERSION=$(sed -n 's/^  version: "\(.*\)"$/\1/p' "$ROOT/ClaudeSkill/vibe-architecture/SKILL.md" | head -1)
+  if [[ "$META_VERSION" != "$ARCHITECT_VERSION" ]]; then
+    echo "Version drift: SKILL.md frontmatter metadata.version is '$META_VERSION', expected $ARCHITECT_VERSION." >&2
     FAILED=true
   fi
-else
-  echo "Missing: $GPT_INSTRUCTIONS (skipping length check)" >&2
+  for f in README.md BOOTSTRAP.md; do
+    tags=$(grep -Eo 'v[0-9]+\.[0-9]+\.[0-9]+/BOOTSTRAP\.md|(checkout|--branch) v[0-9]+\.[0-9]+\.[0-9]+' "$ROOT/$f" || true)
+    if [[ -n "$tags" ]] && grep -vq "v$ARCHITECT_VERSION" <<<"$tags"; then
+      echo "Version drift: an install command in $f names a release tag other than v$ARCHITECT_VERSION." >&2
+      FAILED=true
+    fi
+  done
 fi
+# The templates users copy are not watched by Dependabot: their tool and action
+# pins must match the ones this repository runs (mise.toml, .github/workflows).
+while IFS= read -r line; do
+  tool=${line%% *}
+  if ! grep -qxF "$line" <(sed 's/[[:space:]]*#.*//' "$ROOT/mise.toml"); then
+    echo "Pin drift: checks/templates/mise.toml has '$line' but mise.toml pins $tool differently." >&2
+    FAILED=true
+  fi
+done < <(sed -n '/^\[tools\]/,$p' "$ROOT/checks/templates/mise.toml" | sed 's/[[:space:]]*#.*//' | grep -E '^[a-z-]+ = ')
+while IFS= read -r use; do
+  action=${use%%@*}
+  ours=$(grep -rhoE "$action@[0-9a-f]{40}" "$ROOT/.github/workflows" || true)
+  if [[ -n "$ours" ]] && ! grep -qxF "$use" <<<"$ours"; then
+    echo "Pin drift: checks/templates/github pins $use, which .github/workflows does not use." >&2
+    FAILED=true
+  fi
+done < <(grep -rhoE '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}' "$ROOT/checks/templates/github" | sort -u)
 
 if $CHECK; then
   if $FAILED; then

@@ -81,7 +81,7 @@ Not every task needs the most powerful model. Using the most capable model for e
 | Creative writing, complex reasoning, analysis, agentic multi-step work | Frontier tier | Quality matters, needs full capability |
 | Simple templating, formatting | Consider not using an LLM at all | String templates are faster, cheaper, and deterministic |
 
-Every major provider ships models in roughly these three tiers (for example, Anthropic's Haiku / Sonnet / Opus families — example only; verify the current model list before choosing). Names and prices change every few months, so this guide talks in tiers, not model IDs.
+Every major provider ships models in roughly these tiers (small, mid, and one or more frontier models). Line-ups, names, and prices change every few months, so this guide talks in tiers, not model IDs — check the provider's current model list before choosing.
 
 Start with the cheapest model that produces acceptable quality. Move up only when you have evidence the cheaper model isn't good enough.
 
@@ -209,5 +209,5 @@ LLM-powered software: same input produces different output every time. Your clas
 - **Don't test for exact output.** Test for correct structure, correct category, correct tool calls, quality within bounds.
 - **Retries may produce different results.** A failed LLM call that's retried might succeed with different (possibly better or worse) output. This is unlike retrying a database query, which returns the same data.
 - **Bugs are hard to reproduce.** "The agent did something weird yesterday" might be impossible to reproduce because the model generates different responses even with identical inputs. Log enough to investigate: the prompt identifier and version, a hash of the rendered prompt, the model version, token counts, and the tool calls made — plus full prompt/response text for a redacted sample only. Logging every full prompt at volume is a cost and a privacy problem (`guides/multi-agent/agent-observability.md`, What NOT to Log).
-- **Temperature matters.** A temperature of 0 makes the model more deterministic (but not fully deterministic). Use low temperature for classification and structured tasks. Higher temperature for creative tasks.
+- **Temperature matters where you can set it.** A temperature of 0 makes the model more deterministic (but not fully deterministic): low for classification and structured tasks, higher for creative ones. Some providers no longer accept sampling parameters on their newer models and reject the request if you send them, so don't depend on temperature for correctness — get consistency from output schemas and validation.
 - **Set seeds when available.** Some providers offer a `seed` parameter that makes output more reproducible. Use it in testing.

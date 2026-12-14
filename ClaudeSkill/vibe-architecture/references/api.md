@@ -1,7 +1,7 @@
 # API Rules
 
 > Applies to: Public tier and above.
-> For detailed explanations: see `guides/api/`
+> For detailed explanations: see `guides/api/`. Mapping to the OWASP API Security Top 10: `appendices/standards-mapping.md`.
 
 ## Design Consistency
 
@@ -54,7 +54,7 @@
 ## Rate Limiting
 
 - Implement rate limiting on all public-facing endpoints (Public tier and above; login/signup/reset endpoints are rate limited from Shared tier — see `rules/security.md`). Without it, one abusive client can overwhelm your server or inflate your cloud bill.
-- Return `429 Too Many Requests` with a `Retry-After` header when a client hits the limit. Expose limits with the IETF `RateLimit` / `RateLimit-Policy` headers (draft standard) and, for older clients, `X-RateLimit-Limit`/`-Remaining`/`-Reset`. Say what `Reset` means: the IETF form is seconds until reset; many `X-RateLimit-Reset` implementations send a Unix timestamp. Don't mix them.
+- Return `429 Too Many Requests` with a `Retry-After` header when a client hits the limit. Expose limits with `X-RateLimit-Limit`/`-Remaining`/`-Reset`, which existing clients parse, and optionally the IETF `RateLimit` / `RateLimit-Policy` headers (still an Internet-Draft whose syntax keeps changing; follow the current draft, `guides/api/api-security.md`). Say what `Reset` means: some `X-RateLimit-Reset` implementations send seconds until reset, others a Unix timestamp. Don't mix them.
 - Use stricter limits for sensitive endpoints (login, password reset, account creation) than for read-only endpoints.
 - **In-memory rate limiting does not work on serverless or multi-instance deploys.** A per-process counter resets on every cold start and isn't shared across instances, so an attacker isn't actually limited. Use shared state (Redis/Upstash), your platform's rate-limit primitive, or a WAF/CDN layer. See `guides/infrastructure/serverless-and-edge.md`.
 
@@ -90,7 +90,7 @@
 ## Request and Response Hygiene
 
 - HTTPS for all API traffic. No exceptions.
-- Set CORS headers from a fixed allowlist. Never reflect the request's `Origin` (or `null`) into `Access-Control-Allow-Origin` while sending `Access-Control-Allow-Credentials: true` — that hands any site read access as the logged-in user. `*` is acceptable only for public APIs authenticated by header tokens, never cookies.
-- Send `Cache-Control: private, no-store` on authenticated responses and `Vary` on any header that changes the output so a CDN never serves one user's data to another.
+- Set CORS headers from a fixed allowlist, never by reflecting `Origin`; the full rule is in `rules/security.md` (HTTPS and Transport Security) and covers every API version and subdomain.
+- Send `Cache-Control: private, no-store` on authenticated responses (full rule, including `Vary`: `rules/security.md`, Input Validation).
 - Include a request ID in every response (generate one if the client doesn't provide it). This makes tracing a specific request through logs straightforward.
 - Set response timeouts. If an operation takes more than 30 seconds, it should probably be handled asynchronously — accept the request, return a `202 Accepted`, and let the client check back for the result.

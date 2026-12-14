@@ -14,7 +14,12 @@ rules:
     pattern-either:
       - pattern: $APP.run(..., debug=True, ...)
       - pattern: uvicorn.run(..., debug=True, ...)
-      - pattern: $APP.debug = True
+      # app.debug, not self.debug on an arbitrary class.
+      - patterns:
+          - pattern: $APP.debug = True
+          - metavariable-regex:
+              metavariable: $APP
+              regex: (?i)^(\w+\.)*\w*app(lication)?$
       - pattern: $APP.config["DEBUG"] = True
       - pattern: FastAPI(..., debug=True, ...)
       - patterns:

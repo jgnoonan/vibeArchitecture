@@ -2,9 +2,13 @@
 
 Read the project tier from `PROJECT_PROFILE.md`. Load ALL rule files listed for that tier. Each tier includes everything from lower tiers.
 
+Rule ids such as `SEC-004` or `UNI-039` (cited by check output and the changelog) are not printed in the rule files. Look one up in the matrix, which gives the start of the rule's text: `grep -n 'SEC-004' vibeArchitecture/rules/verification.toml`.
+
 ## Personal
 
 - `rules/universal.md`
+- `rules/multi-agent.md` *(Cost Controls section only — load when the app calls an LLM API)*
+- `rules/mobile.md` *(Secure Storage section only — load when building a native mobile app)*
 
 ## Shared
 
@@ -15,6 +19,7 @@ Read the project tier from `PROJECT_PROFILE.md`. Load ALL rule files listed for 
 - `rules/privacy.md` *(load when the app stores personal data about other people, or any users are in the EU / UK / California)*
 - `rules/multi-agent.md` *(load when ai_usage is `single-llm` or `multi-agent`)*
 - `rules/mobile.md` *(load when building native mobile apps — iOS, Android, React Native, or Flutter)*
+- `rules/compliance.md` *(only the sections named under "Compliance Sections Below Regulated")*
 
 ## Public
 
@@ -27,7 +32,7 @@ Read the project tier from `PROJECT_PROFILE.md`. Load ALL rule files listed for 
 - `rules/privacy.md` *(load when the app stores personal data about other people, or any users are in the EU / UK / California)*
 - `rules/multi-agent.md` *(load when ai_usage is `single-llm` or `multi-agent`)*
 - `rules/mobile.md` *(load when building native mobile apps — iOS, Android, React Native, or Flutter)*
-- `rules/compliance.md` *(load when EU users interact with an AI feature — only the EU AI Act section applies below Regulated tier)*
+- `rules/compliance.md` *(only the sections named under "Compliance Sections Below Regulated")*
 
 ## Business
 
@@ -45,7 +50,7 @@ Read the project tier from `PROJECT_PROFILE.md`. Load ALL rule files listed for 
 - `rules/system-design.md` *(load when experience_level is `experienced`, or when architecture complexity is detected in an existing codebase)*
 - `rules/multi-agent.md` *(load when ai_usage is `single-llm` or `multi-agent`)*
 - `rules/mobile.md` *(load when building native mobile apps — iOS, Android, React Native, or Flutter)*
-- `rules/compliance.md` *(load when EU users interact with an AI feature — only the EU AI Act section applies below Regulated tier)*
+- `rules/compliance.md` *(only the sections named under "Compliance Sections Below Regulated")*
 
 ## Regulated
 
@@ -64,6 +69,18 @@ Read the project tier from `PROJECT_PROFILE.md`. Load ALL rule files listed for 
 - `rules/multi-agent.md` *(load when ai_usage is `single-llm` or `multi-agent`)*
 - `rules/mobile.md` *(load when building native mobile apps — iOS, Android, React Native, or Flutter)*
 - `rules/compliance.md`
+
+## Compliance Sections Below Regulated
+
+Below Regulated tier, load only the named section of `rules/compliance.md`, and only when its trigger applies:
+
+- **PCI DSS (Payment Card Data)** — the app takes card payments through a hosted checkout, redirect, or iframe (Shared and above). Card numbers reaching your own servers make the project Regulated.
+- **EU AI Act** — EU users interact with an AI feature (Public and above).
+- **US AI and State Laws** — US users interact with an AI feature, or AI informs decisions about people (Public and above).
+- **EU Cyber Resilience Act** — you ship installable software or a connected product to EU customers (Public and above).
+- **SOC 2** — business customers ask for a SOC 2 report or send security questionnaires (Business).
+
+Health data about anyone other than the builder, payment card data, government IDs, biometric data, and children's data make the project Regulated: the whole file loads.
 
 ## Enforcement
 

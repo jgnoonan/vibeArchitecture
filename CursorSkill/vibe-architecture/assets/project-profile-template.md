@@ -19,8 +19,9 @@
 ## Project Tier
 
 **Tier:** [To be determined]
+<!-- Replace the bracket with exactly one word: Personal, Shared, Public, Business, or Regulated. Keep the line starting with **Tier:** (a leading "- " is fine): the checks installer (`checks/install.sh`) reads the tier from this line and stops if it cannot. -->
 
-See `intake/tier-definitions.md` for what this tier means.
+See `intake/tier-definitions.md` for what this tier means and what raises it.
 
 ## Key Decisions
 
@@ -28,13 +29,13 @@ See `intake/tier-definitions.md` for what this tier means.
 |----------|--------|
 | Who is this for? | [To be filled in] |
 | User accounts required? | [To be filled in] |
-| Data sensitivity | [To be filled in] |
+| Data sensitivity | [To be filled in — include any health, payment, government-ID, biometric, children's, or employer/customer confidential data] |
 | Stores personal data about other people? | [yes / no] |
 | Any users in EU / UK / California? | [yes / no / unsure] |
 | Access method | [To be filled in] |
 | Hosting | [To be filled in] |
 | Expected users | [To be filled in] |
-| Downtime impact | [To be filled in] |
+| Downtime impact | [no big deal / annoying / serious / critical] |
 | Budget | [To be filled in] |
 | New or existing project? | [To be filled in] |
 
@@ -48,7 +49,7 @@ These fields are filled in only when the experience level is `experienced` AND t
 | Independent scaling needs? | [To be filled in or N/A] |
 | Independent deployment needs? | [To be filled in or N/A] |
 | Clear domain boundaries? | [To be filled in or N/A] |
-| **Architecture style** | [Monolith / Modular monolith / Services — evaluate] |
+| **Architecture style** | [Monolith / Modular monolith — evaluate services] |
 
 ## Active Rule Sets
 

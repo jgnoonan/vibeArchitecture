@@ -39,11 +39,31 @@ rules:
     metadata:
       va_rules: [API-006, API-003]
       confidence: MEDIUM
-    pattern-either:
-      - pattern: return jsonify(..., error=$E, ...)
-      - pattern: 'return jsonify({..., "error": $E, ...})'
-      - pattern: 'return {..., "error": $E, ...}'
-      - pattern: 'return JsonResponse({..., "error": $E, ...})'
+    patterns:
+      - pattern-either:
+          - pattern: return jsonify(..., error=$E, ...)
+          - pattern: 'return jsonify({..., "error": $E, ...})'
+          - pattern: 'return JsonResponse({..., "error": $E, ...})'
+          # A bare dict is only a response inside a route handler; elsewhere
+          # {"error": ...} is an ordinary result value.
+          - patterns:
+              - pattern: 'return {..., "error": $E, ...}'
+              - pattern-either:
+                  - pattern-inside: |
+                      @$APP.$VERB(...)
+                      def $F(...):
+                          ...
+                  - pattern-inside: |
+                      @$APP.$VERB(...)
+                      async def $F(...):
+                          ...
+              - metavariable-regex:
+                  metavariable: $VERB
+                  regex: ^(route|get|post|put|patch|delete|head|options|api_route|websocket)$
+      # "error": None is the success shape of a result envelope.
+      - metavariable-regex:
+          metavariable: $E
+          regex: ^(?!(None|False|""|''|\[\]|\{\})$)
 
   - id: va-in-memory-rate-limit-js
     languages: [javascript, typescript]

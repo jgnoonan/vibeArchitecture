@@ -53,6 +53,15 @@ Based on the tier, these rule files are enforced:
 - [ ] `rules/mobile.md`
 - [ ] `rules/compliance.md`
 
+## Checks
+
+Automated checks installed with `vibeArchitecture/checks/install.sh` (see `.va/README.md`).
+
+- **Installed:** yes
+- **Gate:** pre-push hook only
+- **Baseline:** none (new project, nothing to adopt)
+- **Accepted gaps:** none; hosted CI is not expected at Shared tier
+
 ## Warnings and Flags
 
 - Storing names and emails → privacy overlay is on (`rules/privacy.md`); a short privacy policy is recommended before inviting family outside the household

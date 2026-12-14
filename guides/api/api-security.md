@@ -75,15 +75,15 @@ Example: 100 requests per minute. The client can burst to 100 requests instantly
 
 - **Return `429 Too Many Requests`** when the limit is hit
 - **Include a `Retry-After` header** telling the client how long to wait (in seconds)
-- **Include rate limit headers** so clients can self-regulate. The IETF standard form (`RateLimit` / `RateLimit-Policy`, draft-ietf-httpapi-ratelimit-headers) is what new APIs should emit; the older `X-RateLimit-*` family is what most existing clients parse, so many APIs send both:
+- **Include rate limit headers** so clients can self-regulate. The `X-RateLimit-*` family is what most existing clients parse. The IETF form (`RateLimit` / `RateLimit-Policy`, draft-ietf-httpapi-ratelimit-headers) is still an Internet-Draft, not an RFC, and its parameters changed during 2026, so treat it as optional and re-check the current draft before emitting it. APIs that send both look like this (IETF syntax as of draft -12, November 2026):
   ```
   RateLimit-Policy: "default";q=100;w=60
-  RateLimit: "default";r=23;t=37
+  RateLimit: "default";a=23;w=37
   X-RateLimit-Limit: 100
   X-RateLimit-Remaining: 23
   X-RateLimit-Reset: 37
   ```
-  **Say what "reset" means.** In the IETF form, `t` is *seconds until* the window resets. `X-RateLimit-Reset` has no standard: GitHub sends a Unix timestamp, many others send seconds. Document yours and don't mix them.
+  **Say what "reset" means.** In the IETF draft, `a` on `RateLimit` is the quota still available and `w` is the effective window in seconds; on `RateLimit-Policy`, `q` is the quota and `w` the policy window. Earlier drafts used `r` and `t`, which are gone. `X-RateLimit-Reset` has no standard: GitHub sends a Unix timestamp, many others send seconds. Document yours and don't mix them.
 - **Use different limits for different endpoints:**
   - Login/password reset: strict (5–10 per minute) to prevent brute-force
   - Read endpoints: generous (100–1000 per minute)

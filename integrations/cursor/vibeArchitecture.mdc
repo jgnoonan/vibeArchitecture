@@ -13,7 +13,7 @@ This project uses **vibeArchitecture** for architectural guidance.
 
 @./vibeArchitecture/ARCHITECT.md
 
-(The `@` line above inlines the entry point in tools that support imports, such as Claude Code and Gemini CLI. If your tool doesn't expand it, the first line of this file already tells you what to read.)
+(The `@` line above inlines the entry point in tools that support imports. If your tool doesn't expand it, the first line of this file already tells you what to read.)
 
 ## Required: Follow Before Writing Code
 

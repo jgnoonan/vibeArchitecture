@@ -16,3 +16,19 @@ def calls(url, kwargs):
     httpx.Client(timeout=None)
     # ok: va-http-client-timeout-disabled
     httpx.Client(timeout=10.0)
+
+
+def session_calls(url, kwargs):
+    s = requests.Session()
+    # ruleid: va-http-call-without-timeout-py
+    s.get(url)
+    # ok: va-http-call-without-timeout-py
+    s.get(url, timeout=5)
+    # ok: va-http-call-without-timeout-py
+    s.post(url, **kwargs)
+    with requests.Session() as http:
+        # ruleid: va-http-call-without-timeout-py
+        http.post(url, json={})
+    cache = {}
+    # ok: va-http-call-without-timeout-py
+    cache.get(url)

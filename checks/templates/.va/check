@@ -21,7 +21,14 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "va: not inside a 
 cd "$ROOT" || exit 2
 VA_DIR="$ROOT/.va"
 # Clear git's hook environment so tools behave the same from hooks, worktrees and shells.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX 2>/dev/null || true
+# GIT_INDEX_FILE stays: for `git commit -a` and `git commit <path>` git hands the hook a
+# temporary index, and that index is what is about to be committed.
+unset GIT_DIR GIT_WORK_TREE GIT_PREFIX 2>/dev/null || true
+# Whether this is CI is decided before .va/config.sh is read, so config cannot change it.
+IN_CI=""
+for v in CI GITHUB_ACTIONS GITLAB_CI TF_BUILD JENKINS_URL TEAMCITY_VERSION BUILDKITE BITBUCKET_BUILD_NUMBER CODEBUILD_BUILD_ID; do
+  [ -n "${!v:-}" ] && IN_CI=1
+done
 
 # ---------------------------------------------------------------- config ---
 VA_TIER="shared"
@@ -59,7 +66,7 @@ R_NAME=(); R_STATUS=(); R_SECS=(); R_NOTE=()
 record() { R_NAME+=("$1"); R_STATUS+=("$2"); R_SECS+=("$3"); R_NOTE+=("${4:-}"); }
 
 # ---------------------------------------------------------------- helpers ---
-in_ci() { [ -n "${CI:-}" ] || [ -n "${GITHUB_ACTIONS:-}" ] || [ -n "${GITLAB_CI:-}" ]; }
+in_ci() { [ -n "$IN_CI" ]; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 need() { # need <tool> <step>: a missing tool is a failure, never a silent skip
@@ -120,16 +127,16 @@ step() { # step <name> <function>: time and record a step
   if skipped_by_env "$name"; then record "$name" skip 0 "VA_SKIP: $VA_SKIP_REASON"; return; fi
   head_ "$name"
   start=$(date +%s)
-  STEP_NOTE=""
+  STEP_NOTE=""; STEP_NA=""
   "$fn"; rc=$?
   end=$(date +%s)
-  case $rc in
-    0) record "$name" pass $((end - start)) "$STEP_NOTE" ;;
-    3) record "$name" "n/a" $((end - start)) "$STEP_NOTE"; say "${C_DIM}not applicable: $STEP_NOTE${C_0}" ;;
-    *) record "$name" FAIL $((end - start)) "$STEP_NOTE" ;;
-  esac
+  # "Not applicable" is a flag the step sets, never an exit code: whatever a
+  # project's own command exits with, non-zero is a failure.
+  if [ $rc -ne 0 ]; then record "$name" FAIL $((end - start)) "$STEP_NOTE"
+  elif [ -n "$STEP_NA" ]; then record "$name" "n/a" $((end - start)) "$STEP_NOTE"; say "${C_DIM}not applicable: $STEP_NOTE${C_0}"
+  else record "$name" pass $((end - start)) "$STEP_NOTE"
+  fi
 }
-NA=3  # return $NA from a step when it does not apply
 
 # ------------------------------------------------------------------ steps ---
 s_env_files() {
@@ -192,9 +199,9 @@ lockfile_missing() { # manifests with no same-ecosystem lockfile in their direct
 }
 
 s_deps() {
-  if ! git ls-files | grep -Eq "$MANIFEST_RE"; then STEP_NOTE="no package manifests"; return $NA; fi
+  if ! git ls-files | grep -Eq "$MANIFEST_RE"; then STEP_NOTE="no package manifests"; STEP_NA=1; return 0; fi
   if [ "$PROFILE" = push ] && ! changed_match "$MANIFEST_RE|$LOCK_RE|(^|/)osv-scanner\.toml$"; then
-    STEP_NOTE="no manifest or lockfile changed (CI and the weekly run still audit everything)"; return $NA
+    STEP_NOTE="no manifest or lockfile changed (CI and the weekly run still audit everything)"; STEP_NA=1; return 0
   fi
   local rc=0 missing
   missing=$(lockfile_missing)
@@ -235,56 +242,63 @@ s_va_rules() {
 
 s_lint() {
   if [ "$PROFILE" = fast ]; then
-    [ -n "$FORMAT_CHECK_CMD" ] || { STEP_NOTE="FORMAT_CHECK_CMD not set in .va/config.sh"; return $NA; }
+    [ -n "$FORMAT_CHECK_CMD" ] || { STEP_NOTE="FORMAT_CHECK_CMD not set in .va/config.sh"; STEP_NA=1; return 0; }
     run_cmd "$FORMAT_CHECK_CMD"
   else
-    [ -n "$LINT_CMD" ] || { STEP_NOTE="LINT_CMD not set in .va/config.sh"; return $NA; }
+    [ -n "$LINT_CMD" ] || { STEP_NOTE="LINT_CMD not set in .va/config.sh"; STEP_NA=1; return 0; }
     run_cmd "$LINT_CMD"
   fi
 }
 
 s_tests() {
-  [ -n "$TEST_CMD" ] || { STEP_NOTE="TEST_CMD not set in .va/config.sh"; return $NA; }
+  [ -n "$TEST_CMD" ] || { STEP_NOTE="TEST_CMD not set in .va/config.sh"; STEP_NA=1; return 0; }
   run_cmd "$TEST_CMD"
 }
 
 s_tests_db() {
-  [ -n "$TEST_DB_CMD" ] || { STEP_NOTE="TEST_DB_CMD not set in .va/config.sh"; return $NA; }
+  [ -n "$TEST_DB_CMD" ] || { STEP_NOTE="TEST_DB_CMD not set in .va/config.sh"; STEP_NA=1; return 0; }
   VA_REQUIRE_DB=1 run_cmd "$TEST_DB_CMD"
 }
 
 s_migrate_twice() {
-  [ -n "$MIGRATE_CMD" ] || { STEP_NOTE="MIGRATE_CMD not set in .va/config.sh"; return $NA; }
+  [ -n "$MIGRATE_CMD" ] || { STEP_NOTE="MIGRATE_CMD not set in .va/config.sh"; STEP_NA=1; return 0; }
   say "first run"; run_cmd "$MIGRATE_CMD" || return 1
   say "second run (must be a clean no-op)"; run_cmd "$MIGRATE_CMD"
 }
 
-migrations_dir() {
+migrations_dir() { # every migrations directory (MIGRATIONS_DIR may list several, space-separated)
   if [ -n "$MIGRATIONS_DIR" ]; then echo "$MIGRATIONS_DIR"; return; fi
-  local d
+  local d out=""
   for d in migrations db/migrations db/migrate prisma/migrations supabase/migrations alembic/versions drizzle; do
-    [ -d "$d" ] && { echo "$d"; return; }
+    [ -d "$d" ] && out="$out $d"
   done
+  echo "${out# }"
 }
+# Files a migration tool rewrites on every new migration: not migrations themselves.
+MIGRATION_BOOKKEEPING='(^|/)(meta/|_journal\.json$|migration_lock\.toml$|__init__\.py$|[^/]*snapshot[^/]*\.json$)'
 
 s_migrations() {
   local dir rc=0 edited files
   dir=$(migrations_dir)
-  [ -n "$dir" ] || { STEP_NOTE="no migrations directory"; return $NA; }
+  [ -n "$dir" ] || { STEP_NOTE="no migrations directory"; STEP_NA=1; return 0; }
   if [ -n "$BASE" ]; then
-    edited=$(git diff --name-status --diff-filter=MDR "$BASE" HEAD -- "$dir")
+    # shellcheck disable=SC2086
+    edited=$(git diff --name-status --diff-filter=MDR "$BASE" HEAD -- $dir | grep -Ev "$MIGRATION_BOOKKEEPING")
     if [ -n "$edited" ]; then
       say "${C_RED}Applied migrations were edited, renamed or deleted (write a new migration instead):${C_0}"; say "$edited"; rc=1
     fi
   else
-    say "${C_DIM}no base commit: immutability not checked${C_0}"
+    warn "no base commit to compare with: migration immutability was NOT checked"
+    STEP_NOTE="immutability not checked (no base commit)"
   fi
   if [ "$MIGRATION_LINT" = squawk ]; then
     need squawk || return 1
     if [ "$PROFILE" = push ] && [ -n "$BASE" ] && [ "$SCOPE" != all ]; then
-      files=$(git diff --name-only --diff-filter=AM "$BASE" HEAD -- "$dir" | grep -E '\.sql$')
+      # shellcheck disable=SC2086
+      files=$(git diff --name-only --diff-filter=AM "$BASE" HEAD -- $dir | grep -E '\.sql$')
     else
-      files=$(git ls-files "$dir" | grep -E '\.sql$')
+      # shellcheck disable=SC2086
+      files=$(git ls-files $dir | grep -E '\.sql$')
     fi
     if [ -n "$files" ]; then
       # shellcheck disable=SC2086
@@ -295,8 +309,8 @@ s_migrations() {
 }
 
 s_workflows() {
-  [ -d .github/workflows ] || { STEP_NOTE="no .github/workflows"; return $NA; }
-  if [ "$PROFILE" = push ] && ! changed_match '^\.github/(workflows|actions)/'; then STEP_NOTE="no workflow changes"; return $NA; fi
+  [ -d .github/workflows ] || { STEP_NOTE="no .github/workflows"; STEP_NA=1; return 0; }
+  if [ "$PROFILE" = push ] && ! changed_match '^\.github/(workflows|actions)/'; then STEP_NOTE="no workflow changes"; STEP_NA=1; return 0; fi
   need actionlint || return 1
   need zizmor || return 1
   local rc=0
@@ -306,8 +320,8 @@ s_workflows() {
 }
 
 s_codegen() {
-  [ -n "$CODEGEN_CMD" ] || { STEP_NOTE="CODEGEN_CMD not set"; return $NA; }
-  if [ "$PROFILE" = push ] && [ -z "$CODEGEN_ON_PUSH" ]; then STEP_NOTE="runs in full (set CODEGEN_ON_PUSH=1 to run at push)"; return $NA; fi
+  [ -n "$CODEGEN_CMD" ] || { STEP_NOTE="CODEGEN_CMD not set"; STEP_NA=1; return 0; }
+  if [ "$PROFILE" = push ] && [ -z "$CODEGEN_ON_PUSH" ]; then STEP_NOTE="runs in full (set CODEGEN_ON_PUSH=1 to run at push)"; STEP_NA=1; return 0; fi
   local before after
   before=$(git status --porcelain=v1 --untracked-files=all)
   run_cmd "$CODEGEN_CMD" || return 1
@@ -319,8 +333,8 @@ s_codegen() {
   fi
 }
 
-s_extra_push() { [ -n "$EXTRA_PUSH_CMD" ] || { STEP_NOTE="EXTRA_PUSH_CMD not set"; return $NA; }; run_cmd "$EXTRA_PUSH_CMD"; }
-s_extra_full() { [ -n "$EXTRA_FULL_CMD" ] || { STEP_NOTE="EXTRA_FULL_CMD not set"; return $NA; }; run_cmd "$EXTRA_FULL_CMD"; }
+s_extra_push() { [ -n "$EXTRA_PUSH_CMD" ] || { STEP_NOTE="EXTRA_PUSH_CMD not set"; STEP_NA=1; return 0; }; run_cmd "$EXTRA_PUSH_CMD"; }
+s_extra_full() { [ -n "$EXTRA_FULL_CMD" ] || { STEP_NOTE="EXTRA_FULL_CMD not set"; STEP_NA=1; return 0; }; run_cmd "$EXTRA_FULL_CMD"; }
 s_release()    { [ -n "$RELEASE_CMD" ] || { STEP_NOTE="RELEASE_CMD not set"; return 1; }; run_cmd "$RELEASE_CMD"; }
 
 # --------------------------------------------------------------- profiles ---
@@ -429,6 +443,14 @@ case "$PROFILE" in
     python3 "$VA_DIR/baseline.py" record "$VA_DIR/logs/semgrep-baseline.json" --baseline "$VA_DIR/baselines/semgrep.json"
     exit $? ;;
 esac
+
+# A misspelled step in VA_SKIP would otherwise be ignored without a word.
+if [ -n "${VA_SKIP:-}" ]; then
+  known=" format $(steps_for release | sed 's/:[a-z_]*//g') "
+  for s in $(printf '%s' "$VA_SKIP" | tr ',' ' '); do
+    case "$known" in *" $s "*) ;; *) die "VA_SKIP names an unknown step: $s (see .va/check list)" ;; esac
+  done
+fi
 
 [ -n "$BASE_ARG" ] && VA_BASE="$BASE_ARG"
 case "$PROFILE" in full|release) SCOPE=all ;; esac

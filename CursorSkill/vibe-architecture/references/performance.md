@@ -35,7 +35,7 @@
   - **Database query cache** as a last resort — it's usually more effective to cache at the application level.
 - Set explicit expiration (TTL) on every cached value. A cache entry without an expiration is a stale data bug waiting to happen.
 - Plan for cache invalidation from the start. When the underlying data changes, the cache must be updated or cleared. The two simplest strategies: TTL-based (accept slightly stale data, refresh periodically) or event-based (clear cache when data changes).
-- Never let a CDN or shared cache store a per-user response. Send `Cache-Control: private, no-store` on authenticated responses and `Vary` on any header that changes the output; cache-key mistakes here serve one user's data to another (see `rules/api.md`, `rules/security.md`).
+- Never let a CDN or shared cache store a per-user response; cache-key mistakes here serve one user's data to another. Required headers: `rules/security.md` (Input Validation).
 - Give CDN-cached dynamic content an invalidation path from day one: purge by URL or by cache tag (`Cache-Tag` / `Surrogate-Key`) on the write that changes it, and use `stale-while-revalidate` so a refresh never turns into a miss storm. Content-hashed static assets need no purge. See `guides/performance/caching.md`.
 - Guard against cache stampede: when a popular cache entry expires, hundreds of simultaneous requests hit the database at once. Solutions: lock-based recomputation (one request refreshes, others wait), probabilistic early refresh (randomly refresh before actual expiration), or background refresh (refresh the cache before it expires).
 

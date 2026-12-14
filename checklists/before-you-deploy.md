@@ -77,7 +77,7 @@ Your app works on your machine. Before you put it on the internet, walk through 
 - [ ] If required: do you have terms of service?
 - [ ] If you use cookies beyond essential ones: are you providing a cookie notice where required?
 - [ ] If your app has AI features: do users know when they're talking to an AI or reading AI-generated content?
-- [ ] If you sell software in the EU: do you know how you'd report an actively exploited vulnerability within 24 hours? (The EU Cyber Resilience Act requires this from 11 September 2026.)
+- [ ] If you sell software in the EU: do you know how you'd report an actively exploited vulnerability within 24 hours? (The EU Cyber Resilience Act has required this since 11 September 2026.)
 
 ## Automated Checks
 
