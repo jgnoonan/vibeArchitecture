@@ -4,7 +4,7 @@
 
 For compact rules, see `rules/multi-agent.md` (Agentic Systems).
 
-Reference: [OWASP GenAI Security Project — Agentic Applications](https://genai.owasp.org). Entry names below are the official 2026 list names: ASI01 Agent Goal Hijack, ASI02 Tool Misuse & Exploitation, ASI03 Identity & Privilege Abuse, ASI04 Agentic Supply Chain Vulnerabilities, ASI05 Unexpected Code Execution (RCE), ASI06 Memory & Context Poisoning, ASI07 Insecure Inter-Agent Communication, ASI08 Cascading Failures, ASI09 Human-Agent Trust Exploitation, ASI10 Rogue Agents.
+Reference: [OWASP GenAI Security Project — Agentic Applications](https://genai.owasp.org). For a verification checklist, see the OWASP AI Security Verification Standard (AISVS); for staged, least-privilege adoption, see the CISA-led joint guidance "Careful Adoption of Agentic AI Services" (both in `appendices/further-reading.md`). Entry names below are the official 2026 list names: ASI01 Agent Goal Hijack, ASI02 Tool Misuse & Exploitation, ASI03 Identity & Privilege Abuse, ASI04 Agentic Supply Chain Vulnerabilities, ASI05 Unexpected Code Execution (RCE), ASI06 Memory & Context Poisoning, ASI07 Insecure Inter-Agent Communication, ASI08 Cascading Failures, ASI09 Human-Agent Trust Exploitation, ASI10 Rogue Agents.
 
 ---
 
@@ -38,7 +38,7 @@ A chatbot that gets hijacked says something embarrassing. An agent that gets hij
 
 **What it is:** Compromised or malicious components in the agent stack — third-party MCP servers, tool packages, prompt libraries, agent frameworks, downloaded "skills," or model endpoints. Tool-description poisoning and rug-pulls (`guides/multi-agent/mcp-tool-patterns.md`) are the agent-specific forms.
 
-**Rules:** Pin, checksum, and review every MCP server and tool package like any dependency (`guides/security/supply-chain.md`). Snapshot tool descriptions and schemas and alert on change. Don't co-load untrusted servers with sensitive tools. Keep an inventory of which agent uses which server at which version.
+**Rules:** Pin, checksum, and review every MCP server and tool package like any dependency (`guides/security/supply-chain.md`). Snapshot tool descriptions and schemas and alert on change. Don't co-load untrusted servers with sensitive tools. Keep an inventory of which agent uses which server at which version. Treat downloaded skills the same way: read the instructions and any bundled scripts before installing, pin the version, and re-review on update. OWASP's Agentic Skills Top 10 lists the skill-specific risks, and its MCP Top 10 (still beta) does the same for MCP servers.
 
 ### ASI05: Unexpected Code Execution (RCE)
 

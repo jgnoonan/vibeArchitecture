@@ -36,7 +36,7 @@ jobs:
         with:
           fetch-depth: 0 # full history for the secret scan and the diff base
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       # Install your project's dependencies here (npm ci, uv sync, ...) so lint and
       # tests can run, or pin the runtime in mise.toml.
       - name: Run checks
@@ -47,7 +47,7 @@ jobs:
           VA_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
       - name: Keep the check logs as evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: va-check-logs
           path: .va/logs/

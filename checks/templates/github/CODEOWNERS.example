@@ -1,0 +1,12 @@
+# Changes to how the project is checked need review by someone who owns the checks.
+# Copy to .github/CODEOWNERS, replace @your-org/owners, and turn on
+# "Require review from Code Owners" in the default branch's ruleset.
+/.va/                       @your-org/owners
+/.githooks/                 @your-org/owners
+/.github/workflows/va-*.yml @your-org/owners
+/.github/CODEOWNERS         @your-org/owners
+/.gitleaks.toml             @your-org/owners
+/.gitleaksignore            @your-org/owners
+/osv-scanner.toml           @your-org/owners
+/.semgrepignore             @your-org/owners
+/mise.toml                  @your-org/owners

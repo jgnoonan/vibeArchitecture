@@ -43,7 +43,7 @@ See `guides/security/input-validation.md` (SSRF).
 See `guides/security/authentication.md` (Hashing; Password Policies; Login Throttling; Password Reset; Email Change; Passkeys; Social Login, OAuth, and OIDC; Sessions vs. Tokens; MFA).
 
 - Never store passwords in plain text or reversibly encrypted; hash with argon2id (preferred), scrypt, or bcrypt (bcrypt truncates at 72 bytes).
-- Password policy (NIST SP 800-63B-4): minimum 8 characters, 15+ recommended, allow at least 64, no composition rules, no periodic forced rotation, screen against breached-password lists (Pwned Passwords k-anonymity API).
+- Password policy (NIST SP 800-63B-4): minimum 15 characters when the password is the only factor, 8 only where MFA is enforced; allow at least 64, no composition rules, no periodic forced rotation, screen against breached-password lists (Pwned Passwords k-anonymity API).
 - Rate limit login, signup, and password-reset per IP and per account with progressive delay; lockout is a last resort and must notify the owner. Counters live in shared state (Redis or a platform/WAF limiter), never in process memory (see `rules/api.md`).
 - Use established authentication libraries or services (Auth0, Firebase Auth, Supabase Auth, Clerk, etc.) rather than building your own.
 - Sessions: cryptographically random IDs, regenerated on login and on any privilege change, invalidated on logout and password change; defaults 30-minute idle and 24-hour absolute lifetime (longer for low-risk consumer apps if documented).
@@ -125,9 +125,9 @@ See `guides/security/cryptography.md`.
 See `guides/security/secrets-management.md`.
 
 - Use different secrets per environment (development, staging, production).
-- Rotate secrets on a schedule, not only on compromise.
+- Rotate long-lived secrets on a written schedule (90 days is a common default) and immediately when someone with access leaves or exposure is suspected; prefer short-lived credentials that expire unaided.
 - Prefer a secrets manager (AWS Secrets Manager, Azure Key Vault, GCP Secret Manager, HashiCorp Vault, or platform encrypted secrets) over `.env` files at Shared tier; required at Business tier and above.
-- Log access to secrets where possible.
+- At Business tier and above, turn on the secrets manager's access audit log and alert on reads by an unexpected identity.
 - Only client-exposed prefixes (`NEXT_PUBLIC_`, `VITE_`, `EXPO_PUBLIC_`, `REACT_APP_`) may hold public values; never put a secret behind one.
 - AI coding tools are a secret-leak surface (chat transcripts, `.mcp.json`, `claude_desktop_config.json`, `.claude/settings.local.json`, `.cursor/mcp.json`, agent logs): reference secrets by env var name, gitignore those files, keep them in secret scanning, and never paste a live key into a prompt. Shared agent config such as `.claude/settings.json` and `.cursor/hooks.json` is committed and must stay secret-free.
 - API keys you issue: recognizable prefix and checksum (`sk_live_` style), shown once at creation, stored only as a hash, last-used time recorded, per-key scopes.
@@ -138,7 +138,7 @@ See `guides/security/supply-chain.md`.
 
 - Run automated dependency vulnerability scanning in the `check` command (osv-scanner covers every lockfile; `npm audit`/`pip-audit` also work), plus Dependabot or Renovate for update PRs.
 - Update promptly when a vulnerability is reported in a dependency you use.
-- Audit new dependencies before adding: active maintenance, known vulnerabilities, download count, license compatibility.
+- Audit new dependencies before adding: first confirm the package exists under that exact name in the official registry and is the one intended (AI tools invent plausible names that attackers then register: slopsquatting), then active maintenance, known vulnerabilities, download history, license compatibility.
 - Pin CI actions to a full commit SHA, install with a minimum release age, and disable install scripts by default.
 
 ## File Uploads

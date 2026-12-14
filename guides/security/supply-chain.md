@@ -2,7 +2,7 @@
 
 > This guide explains dependency and build-pipeline security. Read it when setting up a new project, before launch, or when the user asks about Dependabot, secret scanning, or "npm audit."
 
-For the compact rules, see `rules/universal.md` (Dependencies section).
+For the compact rules, see `rules/universal.md` (Dependencies section) and `rules/security.md` (Dependency Security).
 
 ---
 
@@ -73,6 +73,19 @@ Before `npm install some-new-lib`, ask:
 
 AI assistants love adding dependencies. Push back when the cost outweighs the benefit.
 
+### Packages the AI Made Up (Slopsquatting)
+
+Language models sometimes suggest a package that does not exist: the name sounds right (`fastapi-auth-utils`, `react-secure-storage-v2`) because it is assembled from real ones. Attackers collect the names models tend to invent, register them, and wait. The install succeeds, the code may even work, and a malicious install script or dependency comes along with it.
+
+Before installing anything an assistant proposed that you have not used before:
+
+1. **Look it up in the official registry** (npmjs.com, pypi.org, crates.io), spelled exactly as suggested. If it is not there, the assistant invented it; ask for an alternative, do not go looking for "the closest match."
+2. **Check that it is the package you meant.** Compare the repository link, the publisher, and the documentation with what the assistant described. One transposed letter or an extra `-js` is the typosquat version of the same attack.
+3. **Check that it has a history.** A first release last week, one version, no repository, and a few hundred downloads is not what an established library looks like.
+4. **Let the install cooldown do its job** (next section): a minimum release age keeps brand-new registrations out even when steps 1 to 3 are skipped.
+
+The compact rule is in `rules/security.md` (Dependency Security).
+
 ---
 
 ## Install Hygiene: Cooldowns and No Scripts
@@ -113,7 +126,7 @@ Regulated environments often require an SBOM for audits, and EU regulation is ex
 
 **If you publish packages:** use **npm trusted publishing** — the registry accepts publishes only from your configured CI workflow, authenticated with a short-lived OIDC token, so there is no long-lived npm token to steal (this is the control that would have stopped Shai-Hulud from spreading). Trusted publishing generates provenance automatically; on other setups, `npm publish --provenance` on GitHub Actions or Sigstore signing for containers and binaries lets consumers verify the artifact was built from your source by your CI. PyPI, RubyGems, and crates.io offer the same OIDC-based trusted publishing.
 
-**SLSA v1.1** (Supply-chain Levels for Software Artifacts) is the maturity frame for all of this: Build L1 is documented, scripted builds with provenance; L2 adds a hosted build platform that signs the provenance; L3 adds a hardened, isolated builder. You don't need to chase levels — but when a customer security questionnaire asks about supply-chain maturity, SLSA is the vocabulary it will use. The companion US-government frame is **NIST SSDF v1.1 (SP 800-218)**, which federal procurement references, with **SP 800-218A** adding a profile for generative-AI and model development; an SSDF v1.2 draft was published in December 2025.
+**SLSA v1.2** (Supply-chain Levels for Software Artifacts) is the maturity frame for all of this: Build L1 is documented, scripted builds with provenance; L2 adds a hosted build platform that signs the provenance; L3 adds a hardened, isolated builder. v1.2 also adds a Source Track, covering how the source itself is protected (version control with preserved history, enforced branch protections, review). You don't need to chase levels — but when a customer security questionnaire asks about supply-chain maturity, SLSA is the vocabulary it will use. The companion US-government frame is **NIST SSDF v1.1 (SP 800-218)**, which federal procurement references, with **SP 800-218A** adding a profile for generative-AI and model development; an SSDF v1.2 draft was published in December 2025 and was still a draft as of December 2026.
 
 ---
 

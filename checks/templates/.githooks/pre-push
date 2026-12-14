@@ -3,6 +3,8 @@
 # git passes "<local ref> <local sha> <remote ref> <remote sha>" lines on stdin.
 # The checks scan the checked-out files, so every pushed commit must be the one
 # checked out; the remote sha (what the remote already has) is the diff base.
+# The diff base comes from what the remote already has, never from the caller's environment.
+unset VA_BASE
 zero=0000000000000000000000000000000000000000
 head=$(git rev-parse HEAD 2>/dev/null)
 base=""; pushing=""; other=""
@@ -10,7 +12,11 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue                      # deleting a remote ref
   pushing=1
   commit=$(git rev-parse -q --verify "$local_sha^{commit}" 2>/dev/null)
-  if [ "$commit" != "$head" ]; then other="$local_ref"; continue; fi
+  if [ "$commit" != "$head" ]; then
+    # A tag or branch whose commit the remote already has adds nothing to scan.
+    [ -n "$(git for-each-ref --count=1 --contains "$commit" refs/remotes 2>/dev/null)" ] && continue
+    other="$local_ref"; continue
+  fi
   if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
     base="$remote_sha"
   fi

@@ -16,6 +16,13 @@ rules:
       - metavariable-regex:
           metavariable: $KEY
           regex: (?i).*(token|jwt|secret|password|session|api_?key|credential).*
+      # EncryptedSharedPreferences is the recommended fix.
+      - metavariable-regex:
+          metavariable: $E
+          regex: (?i)^(?!.*(encrypt|secure))
+      - pattern-not-inside: |
+          val $P = EncryptedSharedPreferences.create(...)
+          ...
 
   - id: va-android-webview-file-access
     languages: [kotlin, java]

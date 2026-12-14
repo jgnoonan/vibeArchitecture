@@ -105,3 +105,41 @@ def enum_compare(tok, TokenType, token_count):
     # ok: va-timing-unsafe-compare-py
     if token_count == 3:
         pass
+
+
+# --- 1.7.0: variants and false positives found in review ---
+def compare_not_secrets(a, b, image, expected_digest, next_page_token, prev_page_token):
+    # ok: va-timing-unsafe-compare-py
+    if a.mac == b.mac:
+        pass
+    # ok: va-timing-unsafe-compare-py
+    if image.digest != expected_digest:
+        pass
+    # ok: va-timing-unsafe-compare-py
+    if next_page_token != prev_page_token:
+        pass
+    # ruleid: va-timing-unsafe-compare-py
+    if hmac.new(key, body, hashlib.sha256).hexdigest() == a.header:
+        pass
+
+
+def hashing_variants(password):
+    # ruleid: va-password-fast-hash-py
+    h = hashlib.new("md5", password.encode())
+    hasher = hashlib.sha256()
+    # ruleid: va-password-fast-hash-py
+    hasher.update(password.encode())
+    writer = open("x", "w")
+    # ok: va-password-fast-hash-py
+    writer.update(password)
+
+
+def randomness_not_secrets(PRESETS):
+    # ok: va-insecure-random-secret-py
+    preset = random.choice(PRESETS)
+    # ok: va-insecure-random-secret-py
+    reset_delay_ms = random.uniform(0, 500)
+    # ruleid: va-insecure-random-secret-py
+    session_id = str(random.getrandbits(64))
+    # ruleid: va-insecure-random-secret-py
+    invite_code = "".join(random.choices("ABCDEFGH", k=8))

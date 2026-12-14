@@ -14,13 +14,18 @@ MCP standardizes how AI clients discover and call tools — databases, file syst
 
 The MCP specification is revised a few times a year; the date-stamped revision is the version string. Things that changed since the early spec and that affect how you build:
 
-- **Remote MCP servers are OAuth 2.1 resource servers.** A server exposed over HTTP publishes protected-resource metadata (RFC 9728) so clients can discover its authorization server; clients request tokens with a resource indicator (RFC 8707) so a token minted for one server can't be replayed at another; and servers must validate the issuer (RFC 9207) and the audience of every token. **No token passthrough:** a server must not forward the token it received on to a downstream API — it exchanges it for one scoped to that API, or it doesn't call it.
+- **Remote MCP servers are OAuth 2.1 resource servers.** A server exposed over HTTP publishes protected-resource metadata (RFC 9728) so clients can discover its authorization server; clients request tokens with a resource indicator (RFC 8707) so a token minted for one server can't be replayed at another. Validation is split: the **client** checks the issuer (`iss`, RFC 9207) on the authorization response, and the **server** checks that every token it receives was issued for it (the audience) and accepts no other. **No token passthrough:** a server must not forward the token it received on to a downstream API — it exchanges it for one scoped to that API, or it doesn't call it.
 - **Dynamic Client Registration is deprecated** in favor of client ID metadata documents — a client identifies itself with a URL that hosts its metadata, instead of registering anonymously at runtime. If you built an MCP client around DCR, plan the migration.
 - **Tool annotations** (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) describe a tool's behavior. They are **untrusted hints** supplied by the server: a malicious server can label `rm -rf` as read-only. Use them to decide what to *show the user and ask about*, never as an authorization decision.
 - **Elicitation** lets a server ask the user for input mid-call through the client — the standard way to get a confirmation or a missing parameter without the model inventing one.
 - **Structured tool output** (schema-typed results) — validate against the declared schema; don't trust it more than free text.
-- **Tasks / async operations** — long-running tool calls return a task handle the client polls or subscribes to. Give every task a deadline, and treat a task that never completes as a failure, not as "still working."
-- **Extensions** — optional capability negotiation for features beyond the core spec. Treat an unknown extension as unsupported, not as "probably fine."
+- **Extensions** — optional capability negotiation for features beyond the core spec. Treat an unknown extension as unsupported, not as "probably fine." Three official ones matter here:
+  - **Tasks** moved out of the core spec into an extension: a long-running tool call returns a task handle the client polls. Give every task a deadline, and treat a task that never completes as a failure, not as "still working."
+  - **MCP Apps** (inline UI) and **Skills over MCP** let a server send interface fragments and instructions. Both are server-supplied content: treat them as untrusted, exactly like a tool description.
+- **The protocol is stateless.** There is no session handshake to hang state on. State that spans calls travels as a server-minted handle in the tool arguments, and a handle is input like any other: validate it and check it belongs to the caller on every use.
+- **Sampling, Roots, and the HTTP+SSE transport are deprecated.** Don't build new servers or clients on them.
+- **Tool lists can be cached** (the server says for how long). A cached list is one more reason to pin and review tool definitions rather than trust whatever arrives.
+- **Local (stdio) servers don't use the OAuth flow.** They take credentials from their environment, so the least-privilege rules below apply to whatever you put there.
 
 Verify the current revision at [modelcontextprotocol.io](https://modelcontextprotocol.io/specification) before relying on any of the above; SDK support lags the spec.
 

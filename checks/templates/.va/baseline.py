@@ -81,21 +81,54 @@ def today():
     return dt.date.today()
 
 
+# Semgrep severities that block. Registry rule packs use HIGH and CRITICAL where
+# the vibeArchitecture rules use ERROR.
+BLOCKING = {"ERROR", "HIGH", "CRITICAL"}
+# The furthest ahead a baseline entry may expire: a baseline is a deadline, not a waiver.
+MAX_EXPIRY_DAYS = 365
+
+
+def blocking(r):
+    return str(r["extra"].get("severity", "ERROR")).upper() in BLOCKING
+
+
+def expiry_date(value):
+    """The entry's expiry as a date, or None when it is missing or unreadable."""
+    try:
+        return dt.date.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def checked_expiry(value):
+    """Validate an --expires argument; returns (iso string, None) or (None, error)."""
+    d = expiry_date(value)
+    if d is None:
+        return None, f"--expires must be a date like {today().isoformat()}, not {value!r}"
+    if d <= today():
+        return None, "--expires must be in the future"
+    limit = today() + dt.timedelta(days=MAX_EXPIRY_DAYS)
+    if d > limit:
+        return None, f"--expires can be at most {MAX_EXPIRY_DAYS} days ahead ({limit.isoformat()})"
+    return d.isoformat(), None
+
+
 def partition(results, baseline):
     """Return (new_errors, warnings, expired, stale_count)."""
     budget = {}
     expired_fps = set()
     for e in baseline["entries"]:
-        exp = e.get("expires")
-        if exp and dt.date.fromisoformat(exp) < today():
+        # No expiry, or one that cannot be read, counts as expired: an entry
+        # must not be able to waive a finding for ever.
+        exp = expiry_date(e.get("expires"))
+        if exp is None or exp < today():
             expired_fps.add(e["fingerprint"])
             continue
         budget[e["fingerprint"]] = budget.get(e["fingerprint"], 0) + 1
     new_errors, warnings, expired = [], [], []
     used = {}
     for r in results:
-        sev = r["extra"].get("severity", "ERROR")
-        if sev != "ERROR":
+        if not blocking(r):
             warnings.append(r)
             continue
         fp = fingerprint(r)
@@ -128,7 +161,7 @@ def cmd_check(args):
         print(f"EXPIRED baseline entry, now blocking: {describe(r)}")
     for r in new_errors:
         print(f"{describe(r)}")
-    baselined = len([r for r in results if r["extra"].get("severity") == "ERROR"]) - len(new_errors) - len(expired)
+    baselined = len([r for r in results if blocking(r)]) - len(new_errors) - len(expired)
     print(f"\nva-rules: {len(new_errors) + len(expired)} blocking, {len(warnings)} warning(s), {baselined} baselined")
     if stale and not args.diff_scan:
         print(f"  {stale} baseline entr{'y is' if stale == 1 else 'ies are'} fixed; shrink the baseline: "
@@ -144,8 +177,13 @@ def cmd_record(args):
         print(f"{args.baseline} already exists. Baselines only shrink; use `accept` with a reason for a deliberate addition.",
               file=sys.stderr)
         return 1
-    expires = args.expires or (today() + dt.timedelta(days=DEFAULT_ADOPTION_DAYS)).isoformat()
-    results = [r for r in load_results(args.results) if r["extra"].get("severity") == "ERROR"]
+    expires = (today() + dt.timedelta(days=DEFAULT_ADOPTION_DAYS)).isoformat()
+    if args.expires:
+        expires, err = checked_expiry(args.expires)
+        if err:
+            print(err, file=sys.stderr)
+            return 2
+    results = [r for r in load_results(args.results) if blocking(r)]
     data = {"version": 1, "created": today().isoformat(),
             "entries": [entry(r, "adoption baseline", expires) for r in results]}
     save_baseline(args.baseline, data)
@@ -157,7 +195,11 @@ def cmd_accept(args):
     if not args.reason or not args.expires:
         print("accept needs --reason and --expires", file=sys.stderr)
         return 2
-    dt.date.fromisoformat(args.expires)
+    expires, err = checked_expiry(args.expires)
+    if err:
+        print(err, file=sys.stderr)
+        return 2
+    args.expires = expires
     baseline = load_baseline(args.baseline)
     new_errors, _, expired, _ = partition(load_results(args.results), baseline)
     for r in new_errors + expired:

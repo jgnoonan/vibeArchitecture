@@ -13,26 +13,45 @@ rules:
       va_rules: [SEC-032, SEC-043]
       cwe: "CWE-347: Improper Verification of Cryptographic Signature"
       confidence: HIGH
-    patterns:
-      - pattern-either:
-          - pattern-inside: |
-              import $JWT from "jsonwebtoken";
-              ...
-          - pattern-inside: |
-              import * as $JWT from "jsonwebtoken";
-              ...
-          - pattern-inside: |
-              const $JWT = require("jsonwebtoken");
-              ...
-      - pattern-either:
-          - pattern: $JWT.verify($TOKEN, $KEY)
-          - pattern: $JWT.verify($TOKEN, $KEY, function (...) {...})
-          - pattern: $JWT.verify($TOKEN, $KEY, (...) => $BODY)
-          - patterns:
-              - pattern: $JWT.verify($TOKEN, $KEY, $OPTS, ...)
-              - pattern-not: '$JWT.verify($TOKEN, $KEY, {..., algorithms: $A, ...}, ...)'
-              - pattern-not: $JWT.verify($TOKEN, $KEY, function (...) {...})
-              - pattern-not: $JWT.verify($TOKEN, $KEY, (...) => $BODY)
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  import $JWT from "jsonwebtoken";
+                  ...
+              - pattern-inside: |
+                  import * as $JWT from "jsonwebtoken";
+                  ...
+              - pattern-inside: |
+                  const $JWT = require("jsonwebtoken");
+                  ...
+          - pattern-either:
+              - pattern: $JWT.verify($TOKEN, $KEY)
+              - pattern: $JWT.verify($TOKEN, $KEY, function (...) {...})
+              - pattern: $JWT.verify($TOKEN, $KEY, (...) => $BODY)
+              - patterns:
+                  - pattern: $JWT.verify($TOKEN, $KEY, $OPTS, ...)
+                  - pattern-not: '$JWT.verify($TOKEN, $KEY, {..., algorithms: $A, ...}, ...)'
+                  - pattern-not: $JWT.verify($TOKEN, $KEY, function (...) {...})
+                  - pattern-not: $JWT.verify($TOKEN, $KEY, (...) => $BODY)
+      # import { verify } from "jsonwebtoken" / const { verify } = require(...)
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  import {..., verify, ...} from "jsonwebtoken";
+                  ...
+              - pattern-inside: |
+                  const {..., verify, ...} = require("jsonwebtoken");
+                  ...
+          - pattern-either:
+              - pattern: verify($TOKEN, $KEY)
+              - pattern: verify($TOKEN, $KEY, function (...) {...})
+              - pattern: verify($TOKEN, $KEY, (...) => $BODY)
+              - patterns:
+                  - pattern: verify($TOKEN, $KEY, $OPTS, ...)
+                  - pattern-not: 'verify($TOKEN, $KEY, {..., algorithms: $A, ...}, ...)'
+                  - pattern-not: verify($TOKEN, $KEY, function (...) {...})
+                  - pattern-not: verify($TOKEN, $KEY, (...) => $BODY)
 
   - id: va-jwt-decode-is-not-verify-js
     languages: [javascript, typescript]
@@ -111,7 +130,7 @@ rules:
           regex: ^(window\.)?(localStorage|sessionStorage|AsyncStorage)$
       - metavariable-regex:
           metavariable: $KEY
-          regex: '(?i)^[`"'']?[\w.:-]*?(token|jwt|bearer|session|session_?id|sessionid|auth|credentials?)[`"'']?$'
+          regex: '^(?i:[`"'']?[\w.:-]*?(token|jwt|bearer|session|session_?id|sessionid|auth|credentials?)[`"'']?)$|^(?=[A-Z])[A-Z0-9_]*?(TOKEN|JWT|BEARER|SESSION|AUTH|CREDENTIALS?)(_?(STORAGE_)?(KEY|NAME))$|^[\w$.]*?(?i:token|jwt)(Storage)?(Key|Name)$'
 
   # ---------------------------------------------------------------------------
   # SEC-040 constant-time comparison of secrets
@@ -141,7 +160,7 @@ rules:
                   regex: '^[a-z_$][\w$]*(?:\??\.[\w$]+|\[["''][\w-]+["'']\])*$'
               - metavariable-regex:
                   metavariable: $A
-                  regex: '^.*(?:^|[.\["''_-])(?:[a-z][A-Za-z0-9]*(?:Signature|Hmac|HMAC|Digest|Token|ApiKey|APIKey|Secret|Otp|OTP|Mac|MAC)|signature|sig|hmac|digest|token|apikey|api_key|secret|otp|mac)["''\]]*$'
+                  regex: '^(?!.*(?i:page|paging|pagination|cursor|continuation|next|prev|sync)).*(?:^|[.\["''_-])(?:[a-z][A-Za-z0-9]*(?:Signature|Hmac|HMAC|Token|ApiKey|APIKey|Secret|Otp|OTP)|signature|sig|hmac|token|apiKey|apikey|api_key|secret|otp)["''\]]*$'
           - patterns:
               - pattern-either:
                   - pattern: $A === $B
@@ -153,7 +172,13 @@ rules:
                   regex: '^[a-z_$][\w$]*(?:\??\.[\w$]+|\[["''][\w-]+["'']\])*$'
               - metavariable-regex:
                   metavariable: $B
-                  regex: '^.*(?:^|[.\["''_-])(?:[a-z][A-Za-z0-9]*(?:Signature|Hmac|HMAC|Digest|Token|ApiKey|APIKey|Secret|Otp|OTP|Mac|MAC)|signature|sig|hmac|digest|token|apikey|api_key|secret|otp|mac)["''\]]*$'
+                  regex: '^(?!.*(?i:page|paging|pagination|cursor|continuation|next|prev|sync)).*(?:^|[.\["''_-])(?:[a-z][A-Za-z0-9]*(?:Signature|Hmac|HMAC|Token|ApiKey|APIKey|Secret|Otp|OTP)|signature|sig|hmac|token|apiKey|apikey|api_key|secret|otp)["''\]]*$'
+          # An HMAC computed inline and compared directly.
+          - pattern: $C.createHmac(...).update(...).digest(...) === $B
+          - pattern: $C.createHmac(...).update(...).digest(...) !== $B
+          - pattern: $C.createHmac(...).update(...).digest(...) == $B
+          - pattern: $A === $C.createHmac(...).update(...).digest(...)
+          - pattern: $A !== $C.createHmac(...).update(...).digest(...)
       - pattern-not: '$A === undefined'
       - pattern-not: '$A === null'
       - pattern-not: '$A == null'
@@ -190,7 +215,7 @@ rules:
                   regex: '^[a-z_]\w*(?:\.\w+|\[["''][\w-]+["'']\]|\(\))*$'
               - metavariable-regex:
                   metavariable: $A
-                  regex: '^.*(?:^|[.\["''_-])(?:signature|sig|hmac|digest|hexdigest\(\)|token|api_key|apikey|secret|otp|mac)["''\]]*$'
+                  regex: '^(?!.*(?i:page|paging|pagination|cursor|continuation|next|prev|sync)).*(?:^|[.\["''_-])(?:signature|sig|hmac|token|api_key|apikey|secret|otp)["''\]]*$'
           - patterns:
               - pattern-either:
                   - pattern: $A == $B
@@ -200,7 +225,15 @@ rules:
                   regex: '^[a-z_]\w*(?:\.\w+|\[["''][\w-]+["'']\]|\(\))*$'
               - metavariable-regex:
                   metavariable: $B
-                  regex: '^.*(?:^|[.\["''_-])(?:signature|sig|hmac|digest|hexdigest\(\)|token|api_key|apikey|secret|otp|mac)["''\]]*$'
+                  regex: '^(?!.*(?i:page|paging|pagination|cursor|continuation|next|prev|sync)).*(?:^|[.\["''_-])(?:signature|sig|hmac|token|api_key|apikey|secret|otp)["''\]]*$'
+          # An HMAC computed inline and compared directly.
+          - pattern: hmac.new(...).hexdigest() == $B
+          - pattern: hmac.new(...).hexdigest() != $B
+          - pattern: hmac.new(...).digest() == $B
+          - pattern: hmac.new(...).digest() != $B
+          - pattern: $A == hmac.new(...).hexdigest()
+          - pattern: $A != hmac.new(...).hexdigest()
+          - pattern: $A == hmac.new(...).digest()
       - pattern-not: '$A == None'
       - pattern-not: '$A != None'
       - pattern-not: '$A == "..."'
@@ -245,15 +278,21 @@ rules:
       confidence: HIGH
     patterns:
       - pattern-either:
-          - pattern: hashlib.$H(<... $P ...>, ...)
+          - patterns:
+              - pattern: hashlib.$H(<... $P ...>, ...)
+              - metavariable-regex:
+                  metavariable: $H
+                  regex: ^(md5|sha1|sha224|sha256|sha384|sha512|sha3_256|sha3_512|blake2b|blake2s)$
           - pattern: hashlib.new($ALG, <... $P ...>, ...)
-          - pattern: $HASHER.update(<... $P ...>)
+          - patterns:
+              - pattern: $HASHER.update(<... $P ...>)
+              - pattern-either:
+                  - pattern-inside: |
+                      $HASHER = hashlib.$CTOR(...)
+                      ...
       - metavariable-regex:
           metavariable: $P
           regex: (?i)^([\w]+\.)*(password|passwd|pwd|new_password|raw_password|plain_password)$
-      - metavariable-regex:
-          metavariable: $H
-          regex: ^(md5|sha1|sha224|sha256|sha384|sha512|sha3_256|sha3_512|blake2b|blake2s)$
 
   # ---------------------------------------------------------------------------
   # SEC-030 / SEC-038 insecure randomness for security values
@@ -271,9 +310,7 @@ rules:
       confidence: HIGH
     patterns:
       - pattern-either:
-          - pattern: const $V = <... Math.random() ...>;
-          - pattern: let $V = <... Math.random() ...>;
-          - pattern: var $V = <... Math.random() ...>;
+          # Also matches const/let/var declarations.
           - pattern: $V = <... Math.random() ...>
           - pattern: '{..., $V: <... Math.random() ...>, ...}'
           - patterns:
@@ -281,7 +318,7 @@ rules:
               - pattern: return <... Math.random() ...>;
       - metavariable-regex:
           metavariable: $V
-          regex: (?i).*(token|secret|nonce|otp|salt|password|passwd|session|apikey|api_key|reset|verification|verify|csrf|invite).*
+          regex: '^.*(?:^|[_$.]|(?<=[a-z0-9])(?=[A-Z]))(?i:(?:access|auth|refresh|reset|id|bearer|csrf|api)?_?token|secret|nonce|otp|salt|password|passwd|passcode|session_?(?:id|key)|api_?key|csrf|(?:reset|verification|verify|invite|confirm|confirmation|auth|login|pairing|access|magic|one_?time)_?(?:code|link|key|pin))(?:$|_|(?=[A-Z0-9])|s(?:$|_|(?=[A-Z])))'
 
   - id: va-insecure-random-secret-py
     languages: [python]
@@ -307,7 +344,7 @@ rules:
           regex: ^(random|randint|randrange|choice|choices|sample|getrandbits|uniform|shuffle)$
       - metavariable-regex:
           metavariable: $V
-          regex: (?i).*(token|secret|nonce|otp|salt|password|passwd|session|api_key|apikey|reset|verification|verify|csrf|invite).*
+          regex: '^.*(?:^|[_$.]|(?<=[a-z0-9])(?=[A-Z]))(?i:(?:access|auth|refresh|reset|id|bearer|csrf|api)?_?token|secret|nonce|otp|salt|password|passwd|passcode|session_?(?:id|key)|api_?key|csrf|(?:reset|verification|verify|invite|confirm|confirmation|auth|login|pairing|access|magic|one_?time)_?(?:code|link|key|pin))(?:$|_|(?=[A-Z0-9])|s(?:$|_|(?=[A-Z])))'
 
   # ---------------------------------------------------------------------------
   # SEC-056 session cookie flags

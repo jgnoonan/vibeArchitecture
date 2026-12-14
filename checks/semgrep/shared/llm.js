@@ -24,3 +24,12 @@ async function calls(openai, anthropic, model, db, userName) {
   // ok: va-llm-output-to-dangerous-sink-js
   eval("1+1");
 }
+
+async function callsWithParams(client, params) {
+  // ok: va-llm-call-without-max-tokens-js
+  await client.chat.completions.create({ ...params, model: "x" });
+  // ok: va-llm-call-without-max-tokens-js
+  await generateText({ model, prompt: "hi", ...params });
+  // ruleid: va-llm-call-without-max-tokens-js
+  await client.chat.completions.create({ model: "x", messages: [] });
+}

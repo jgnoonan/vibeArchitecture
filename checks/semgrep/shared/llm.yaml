@@ -18,9 +18,12 @@ rules:
           - pattern: $C.chat.completions.create({...}, ...)
           - pattern-not: '$C.chat.completions.create({..., max_tokens: $N, ...}, ...)'
           - pattern-not: '$C.chat.completions.create({..., max_completion_tokens: $N, ...}, ...)'
+          # create({...params}): the cap may be in the spread object.
+          - pattern-not: '$C.chat.completions.create({..., ...$SPREAD, ...}, ...)'
       - patterns:
           - pattern: $C.responses.create({...}, ...)
           - pattern-not: '$C.responses.create({..., max_output_tokens: $N, ...}, ...)'
+          - pattern-not: '$C.responses.create({..., ...$SPREAD, ...}, ...)'
       - patterns:
           - pattern-either:
               - pattern: generateText({...})
@@ -29,6 +32,7 @@ rules:
               - pattern: streamObject({...})
           - pattern-not: '$F({..., maxTokens: $N, ...})'
           - pattern-not: '$F({..., maxOutputTokens: $N, ...})'
+          - pattern-not: '$F({..., ...$SPREAD, ...})'
 
   - id: va-llm-call-without-max-tokens-py
     languages: [python]
@@ -45,9 +49,12 @@ rules:
           - pattern: $C.chat.completions.create(...)
           - pattern-not: $C.chat.completions.create(..., max_tokens=$N, ...)
           - pattern-not: $C.chat.completions.create(..., max_completion_tokens=$N, ...)
+          # create(**params): the cap may be in the dict; not decidable here.
+          - pattern-not: $C.chat.completions.create(..., **$KW)
       - patterns:
           - pattern: $C.responses.create(...)
           - pattern-not: $C.responses.create(..., max_output_tokens=$N, ...)
+          - pattern-not: $C.responses.create(..., **$KW)
 
   # ---------------------------------------------------------------------------
   # MAI-018 / MAI-021 values interpolated into the system prompt

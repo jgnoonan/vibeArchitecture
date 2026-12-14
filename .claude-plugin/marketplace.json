@@ -1,0 +1,19 @@
+{
+  "name": "vibe-architecture",
+  "owner": {
+    "name": "vibeArchitecture"
+  },
+  "metadata": {
+    "description": "Architectural guardrails for AI-built software: intake, tiered rules, and checklists."
+  },
+  "plugins": [
+    {
+      "name": "vibe-architecture",
+      "source": "./",
+      "description": "Runs a short intake, assigns a project tier, and applies the matching security, reliability and compliance rules while the AI writes code.",
+      "license": "MIT",
+      "strict": false,
+      "skills": ["./ClaudeSkill/vibe-architecture"]
+    }
+  ]
+}

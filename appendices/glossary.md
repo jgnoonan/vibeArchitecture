@@ -30,6 +30,8 @@ Plain-English definitions of architectural terms. Each entry includes a brief "w
 
 **Backpressure:** A mechanism that slows down producers when consumers can't keep up. Like a valve that reduces flow when the pipe is full. *Why you should care: Without it, a sudden surge of work can overwhelm your system and crash it.*
 
+**Baseline (checks):** A recorded list of problems a scanner already finds in an existing codebase, each with a reason and an expiry date, so that only *new* problems block your work. *Why you should care: It lets you turn checks on today without fixing years of old findings first. It is a to-do list with deadlines, not a way to ignore things, so it should only ever get shorter.*
+
 **Blue-green deployment:** Running two identical environments and switching traffic between them for zero-downtime deployments. *Why you should care: It lets you update your app without users experiencing downtime.*
 
 **Bulkhead:** Isolating components so one failure doesn't bring everything down, like watertight compartments in a ship. *Why you should care: Without isolation, one slow database query can make your entire application unresponsive.*
@@ -82,6 +84,8 @@ Plain-English definitions of architectural terms. Each entry includes a brief "w
 
 **Encryption in transit:** Encrypting data while it's moving between systems (HTTPS/TLS). *Why you should care: Without it, anyone on the network path can read the data being transferred.*
 
+**Environment variable:** A named setting that lives outside your code and is handed to the program when it starts (`DATABASE_URL`, `STRIPE_SECRET_KEY`). Locally they usually come from a `.env` file; in production from your hosting platform's settings. *Why you should care: It is how passwords and API keys stay out of your code and out of git, and how the same code runs with different settings in development and production.*
+
 **EventSource / Server-Sent Events (SSE):** A browser API for receiving a stream of updates from a server over a single HTTP connection. The server pushes data to the client; the client doesn't send back through the same connection. *Why you should care: SSE is much simpler than WebSockets for cases where you only need server-to-client push (notifications, live feeds, dashboards). The browser handles reconnection automatically.*
 
 **Eventual consistency:** A model where updates propagate gradually, and different parts of the system may briefly show different values. *Why you should care: When using caches or multiple databases, data might be briefly out of sync. Your UI needs to handle this gracefully.*
@@ -101,6 +105,8 @@ Plain-English definitions of architectural terms. Each entry includes a brief "w
 **Guardrails (AI):** Rules and constraints that limit what an AI agent can do — preventing it from taking dangerous actions, producing harmful content, or exceeding its scope. *Why you should care: An AI agent without guardrails can leak data, run up costs, or take actions you never intended. Guardrails are the safety boundaries.*
 
 **Hallucination (AI):** When an AI model generates information that sounds confident and plausible but is factually wrong — inventing statistics, citing nonexistent sources, or fabricating details. *Why you should care: If your agent makes decisions based on hallucinated facts (wrong prices, nonexistent API endpoints, fabricated customer data), those decisions will be wrong too.*
+
+**Hook (git hook / agent hook):** A small script that runs automatically at a set moment. A git hook runs before a commit or a push; an agent hook runs before your AI coding tool executes a command or edits a file. *Why you should care: Hooks are how the checks run without anyone remembering to run them. They can be skipped on your own machine, which is why a check on the server (see Required status check) is the real gate.*
 
 **Horizontal scaling:** Adding more servers to handle more load. *Why you should care: It removes the ceiling on capacity, but requires your application to be stateless.*
 
@@ -126,9 +132,13 @@ Plain-English definitions of architectural terms. Each entry includes a brief "w
 
 **Lethal trifecta:** The combination of (1) access to private data, (2) exposure to untrusted content, and (3) a way to send data out. An AI agent with all three will eventually be tricked into exfiltrating the data. *Why you should care: Prompt injection isn't reliably solvable, so the fix is structural: remove one leg or put a human in front of the third.*
 
+**Lint / linter:** A tool that reads your code without running it and flags likely mistakes and style problems (ESLint, ruff, clippy). *Why you should care: Linters catch exactly the plausible-looking errors AI-generated code repeats, in seconds, before anything ships.*
+
 **LLM-as-Judge:** Using a separate AI model to evaluate the quality of another AI model's output. *Why you should care: It's the most scalable way to measure whether your agents are producing good results. A human can't review every output, but an AI judge can score them automatically.*
 
 **Load balancer:** A system that distributes incoming requests across multiple servers. *Why you should care: It enables horizontal scaling and provides redundancy if one server fails.*
+
+**Lock file:** A file your package manager writes (`package-lock.json`, `poetry.lock`, `Cargo.lock`) recording the exact version of every dependency installed. *Why you should care: Commit it. Without it, two machines install different versions from the same project and "works on my machine" bugs appear; with it, scanners can check precisely what you run.*
 
 **Magic bytes:** The first few bytes of a file that identify its actual type, regardless of the file extension. A file named `photo.jpg` might actually be a `.exe` if its magic bytes say so. *Why you should care: When accepting file uploads, checking the extension alone isn't enough. Validating magic bytes prevents users from uploading disguised malicious files.*
 
@@ -137,6 +147,8 @@ Plain-English definitions of architectural terms. Each entry includes a brief "w
 **MCP (Model Context Protocol):** An open standard for how AI clients discover and call tools (databases, files, APIs, browsers) exposed by "MCP servers." *Why you should care: It makes adding tools to an agent easy — which means it makes adding privilege to an agent easy. Every MCP server is a dependency and a privilege-escalation path; see `guides/multi-agent/mcp-tool-patterns.md`.*
 
 **Message queue:** A system that holds messages (descriptions of work) until a worker is ready to process them. Like a to-do list that multiple workers can pull from. *Why you should care: Queues let you handle slow tasks (emails, image processing) in the background instead of making users wait.*
+
+**MFA (Multi-Factor Authentication):** Signing in with two different kinds of proof, usually a password plus a code from an app, a passkey, or a hardware key. Also called 2FA. *Why you should care: A stolen or guessed password alone no longer opens the account. Admin accounts need it from day one.*
 
 **Microservices:** An architecture where your application is split into small, independently deployable services that communicate over the network. Each service has its own codebase and database. *Why you should care: Microservices solve real problems at scale but add enormous complexity. Most applications should start as a monolith and decompose only when there's evidence it's necessary.*
 
@@ -164,9 +176,13 @@ Plain-English definitions of architectural terms. Each entry includes a brief "w
 
 **Postmortem:** A structured review after an incident — what happened, why, and how to prevent it from happening again. The focus is on improving the system, not blaming people. *Why you should care: Without postmortems, you fix the symptom but not the cause, and the same incident happens again.*
 
+**Privacy overlay:** In vibeArchitecture, the extra rule file (`rules/privacy.md`) that loads on top of your tier whenever the app stores personal data about other people. *Why you should care: Privacy duties depend on whose data you hold, not on how big the project is, so they are switched on separately from the tier.*
+
 **Prompt injection:** An attack where a user crafts input that tricks an AI model into ignoring its instructions and doing something unintended — the AI equivalent of SQL injection. *Why you should care: If your agent processes user input, a malicious user could override your instructions and make the agent leak data, bypass restrictions, or take unauthorized actions.*
 
 **Prompt template:** A reusable set of instructions for an AI model, stored as a file and versioned like code. Variables (like the user's message or data to process) are inserted at runtime. *Why you should care: Prompts control your AI's behavior. Scattering them as inline strings across your codebase makes them impossible to manage, review, or test.*
+
+**Pull request (PR):** A proposed set of changes on its own branch, shown as a diff so it can be reviewed, checked automatically, and then merged into the main branch. GitLab calls it a merge request. *Why you should care: It is the checkpoint where a second pair of eyes, human or automated, sees a change before it becomes part of the product.*
 
 **Race condition:** A bug where the outcome depends on the unpredictable timing of two or more operations. Like two people editing the same document — whoever saves last wins, and the other person's changes vanish. *Why you should care: Race conditions work fine in testing (single user) and fail mysteriously in production (many users). They're among the hardest bugs to find and fix.*
 
@@ -175,6 +191,10 @@ Plain-English definitions of architectural terms. Each entry includes a brief "w
 **Rate limiting:** Restricting how many requests a client can make in a given time period. *Why you should care: Without it, one abusive user or bot can overwhelm your server or run up your cloud bill.*
 
 **Read replica:** A copy of your database that handles read queries while the primary database handles writes. *Why you should care: If your app reads much more than it writes (most do), replicas can dramatically improve performance.*
+
+**Required status check:** A repository setting that refuses to merge a pull request until a named automated check has passed. *Why you should care: Checks on your own machine can be skipped by accident or on purpose. A required check on the server is the one gate that cannot be bypassed.*
+
+**Row-level security (RLS):** A database feature (Postgres, and the basis of Supabase's access model; Firebase's equivalent is security rules) where the database itself decides which rows each user may read or change. *Why you should care: When the browser or phone talks to the database directly, RLS is the only thing between any visitor and every row. A table with RLS switched off is readable by anyone who has the public key that ships in your app.*
 
 **RPO (Recovery Point Objective):** How much data you can afford to lose, measured in time. An RPO of 1 hour means you can lose up to 1 hour of data. *Why you should care: It determines your backup frequency.*
 
@@ -186,15 +206,21 @@ Plain-English definitions of architectural terms. Each entry includes a brief "w
 
 **Sandbox:** An isolated environment (container, microVM, restricted process) with its own limited credentials and network access, in which untrusted code runs without being able to reach the host or its secrets. *Why you should care: An AI agent that writes and runs code will eventually run something you didn't intend. The sandbox is what makes that survivable.*
 
+**SAST (Static Application Security Testing):** Scanning your own source code for vulnerable patterns (SQL built from user input, secrets in code) without running it. Semgrep and CodeQL are SAST tools. *Why you should care: It finds whole classes of security bugs automatically, which matters more when an AI is writing code faster than you can read it.*
+
 **SBOM (Software Bill of Materials):** A machine-readable inventory of every component in your software — dependencies, their versions, and where they came from. *Why you should care: When the next big vulnerability lands, an SBOM tells you in minutes whether you're affected. The EU Cyber Resilience Act will require one for software sold into the EU.*
 
 **Screen reader:** Software that reads screen content aloud for people who are blind or have low vision. Common screen readers: VoiceOver (macOS/iOS), NVDA (Windows, free), TalkBack (Android). *Why you should care: Screen readers rely on semantic HTML to understand your page. If your code uses `<div>` for everything, the screen reader can't tell a button from a paragraph.*
+
+**Secret scanning:** An automated search of your code and git history for things that look like passwords, API keys, or tokens (gitleaks, GitHub secret scanning). *Why you should care: A key committed even once is compromised, and bots find public ones within minutes. Scanning stops the commit or tells you to rotate the key.*
 
 **Semantic HTML:** Using HTML elements for their intended purpose — `<button>` for buttons, `<nav>` for navigation, `<h1>` for main headings — rather than styling generic `<div>` elements to look like them. *Why you should care: It's the foundation of accessibility, helps SEO, and makes your code more readable. AI agents frequently generate non-semantic HTML.*
 
 **Sharding:** Splitting your database across multiple servers, with different data on each (e.g., users A–M on Server 1, users N–Z on Server 2). *Why you should care: Sharding is a last-resort scaling strategy. It adds enormous complexity and should only be considered after you've exhausted query optimization, connection pooling, caching, and read replicas.*
 
 **SLA/SLO/SLI:** Service Level Agreement (contractual promise), Service Level Objective (internal target), Service Level Indicator (actual measurement). *Why you should care: These define what "reliable enough" means for your application and drive architecture decisions.*
+
+**Slopsquatting:** An attack that relies on AI tools inventing package names that sound right but do not exist. An attacker registers the invented name with malicious code and waits for someone to install it. *Why you should care: Before installing a package an AI suggested, check that it exists in the official registry, is the one you meant, and has real history.*
 
 **Soft delete:** Marking a record as deleted (usually with a timestamp) instead of physically removing it. *Why you should care: It allows recovery of accidentally deleted data and maintains referential integrity with related records.*
 
@@ -209,6 +235,8 @@ Plain-English definitions of architectural terms. Each entry includes a brief "w
 **Test pyramid:** A model for balancing different types of tests — many fast unit tests at the base, fewer integration tests in the middle, a handful of slow end-to-end tests at the top. *Why you should care: It keeps your test suite fast and maintainable while still catching bugs at every level.*
 
 **Threat modeling:** Systematically thinking about what could go wrong with your application's security — who might attack it, how, and what you can do about it. *Why you should care: 30 minutes of structured thinking about threats can prevent months of incident response.*
+
+**Tier:** In vibeArchitecture, the level of care a project needs (Personal, Shared, Public, Business, Regulated), decided at intake by who uses it and what data it holds. *Why you should care: The tier decides which rules load. A weekend project and a payments app should not carry the same weight of process.*
 
 **TLS (Transport Layer Security):** The protocol that provides HTTPS — encrypted communication between browsers and servers. *Why you should care: Without TLS, data (including passwords) travels in plain text that anyone on the network can read.*
 
@@ -229,6 +257,8 @@ Plain-English definitions of architectural terms. Each entry includes a brief "w
 **Vertical scaling:** Using a bigger server (more CPU, more memory) to handle more load. *Why you should care: It's the simplest scaling strategy and is often the right first step before adding complexity with horizontal scaling.*
 
 **WCAG (Web Content Accessibility Guidelines):** The international standard for web accessibility. Level A is the minimum, Level AA is what most laws require and most organizations target, Level AAA is the highest. *Why you should care: WCAG AA is the benchmark. When someone says "is this accessible?" they usually mean "does it meet WCAG 2.2 Level AA?" — 2.2 is the current version and adds criteria for focus visibility, dragging alternatives, and accessible authentication.*
+
+**Webhook:** A message another service sends to a URL on your server when something happens (a payment succeeded, a repository was pushed to). *Why you should care: Anyone can send a request to that URL, so verify the signature on every webhook, and expect the same one to arrive twice.*
 
 **WebSocket:** A protocol for persistent, full-duplex (two-way) communication between a browser and server. Unlike regular HTTP where the client always initiates, either side can send messages at any time. *Why you should care: WebSockets enable real-time features like chat, collaborative editing, and multiplayer games. But they add complexity — use Server-Sent Events or polling if you only need server-to-client push.*
 

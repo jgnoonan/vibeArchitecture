@@ -6,6 +6,8 @@ Your project's tier determines how much architectural guidance the AI applies. T
 
 Each tier includes everything from the tiers below it.
 
+This file is the single source for what decides a tier. The tier logic in `questionnaire.md`, `BOOTSTRAP.md`, and the skill's `SKILL.md` are condensations of it; if they ever disagree, this file is right.
+
 ---
 
 ## Personal
@@ -34,6 +36,7 @@ Each tier includes everything from the tiers below it.
 **What the AI adds on top of Personal:**
 - User authentication (accounts and login) if needed
 - Basic security practices (input validation, secure password storage, login rate limiting, multi-factor authentication for admin accounts)
+- HTTPS everywhere
 - Data integrity (protecting against accidental data loss or corruption)
 - Backup strategy
 - Basic tests for the code that handles money, permissions, and core workflows
@@ -55,7 +58,6 @@ Each tier includes everything from the tiers below it.
 - API security (rate limiting, abuse prevention)
 - Hardened input validation (assume some users are malicious)
 - Error handling that doesn't leak internal details
-- HTTPS enforcement
 - Accessibility (semantic HTML, keyboard navigation, labels) — a legal requirement for public apps in many places
 - Consistent API design
 
@@ -87,6 +89,21 @@ Each tier includes everything from the tiers below it.
 
 **Who it's for:** Projects handling healthcare data (HIPAA), payment card data (PCI-DSS), biometric data, government IDs, children's data (COPPA / GDPR-K), or other legally regulated information — or any project where downtime is critical *and* sensitive data is involved. Ordinary personal data about EU, UK, or California users does **not** make a project Regulated; that's the privacy overlay below.
 
+**What raises a project to Regulated** (the tier only goes up, whatever the audience):
+
+| The app stores or processes | Tier |
+|---|---|
+| Health or medical data about anyone other than the builder | Regulated |
+| Health data that is only the builder's own (a tracker "just for me") | No change — the audience tier applies |
+| Biometric data (face scans, fingerprints, voiceprints) | Regulated |
+| Payment card or bank details that reach your own servers (card numbers, account numbers) | Regulated |
+| Payments taken only through a hosted checkout (the provider collects the card on its own page) | No change — the audience tier applies; load the PCI section of `rules/compliance.md` |
+| Government-issued IDs (SSN, driver's license, passport numbers) | Regulated |
+| Data about children (under 13, or under 16 in the EU) | Regulated |
+| "Critical" downtime impact (money lost, legal issues, people harmed) | At least Business; Regulated when combined with any of the data above |
+
+A hosted checkout page (Stripe Checkout or similar: the payment provider collects the card on its own page, redirect, or iframe) keeps card numbers off your servers, so it does not make the project Regulated; the PCI section of `rules/compliance.md` still applies. If card numbers or bank details ever reach your own servers, the project is Regulated. "Serious" downtime impact is recorded in the profile and does not change the tier.
+
 **What the AI adds on top of Business:**
 - Compliance-specific architectural rules
 - Audit trails (who did what, when, from where)
@@ -109,4 +126,4 @@ Some obligations are triggered by **who your users are**, not by how big or seri
 
 When this is the case, the AI applies a **privacy overlay** on top of your tier (the `rules/privacy.md` rules): users can export their data, delete it on request (a hidden "soft delete" flag doesn't count), and consent to non-essential tracking. This is separate from becoming "Regulated" — you get the data-subject-rights basics without the full compliance program.
 
-**Health, biometric, or children's data escalates the whole tier to Regulated; payment or government-ID data to at least Business; "critical" downtime impact to at least Business (Regulated when combined with sensitive data)** — exactly as in `questionnaire.md`. The overlay is for ordinary personal data.
+**Health data about other people, biometric data, children's data, payment card or bank details reaching your own servers, and government IDs each escalate the whole tier to Regulated; "critical" downtime impact escalates to at least Business (Regulated when combined with that data)** — see the table under "Regulated" above. The overlay is for ordinary personal data.

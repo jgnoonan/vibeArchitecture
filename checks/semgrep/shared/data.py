@@ -17,3 +17,14 @@ class Invoice:
     amount = Column(Float, nullable=False)
     # ok: va-money-as-float-py
     fee = Column(Numeric(12, 2))
+
+
+class Review(models.Model):
+    # ok: va-money-as-float-py
+    feedback_rating = models.FloatField()
+    # ok: va-money-as-float-py
+    total_distance = models.FloatField()
+    # ruleid: va-money-as-float-py
+    delivery_fee = models.FloatField()
+    # ruleid: va-money-as-float-py
+    total = models.FloatField()

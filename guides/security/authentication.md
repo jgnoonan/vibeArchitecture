@@ -48,7 +48,7 @@ If you're storing passwords yourself (even with a library helping), these rules 
 
 These follow NIST SP 800-63B-4 (final, July 2025), which is what auditors and modern auth libraries now expect:
 
-- **Minimum 8 characters (SHALL), 15 or more recommended (SHOULD).** Length is what makes a password hard to guess; "Correct-Horse-Battery-Staple" beats "P@$$w0rd!".
+- **Minimum 15 characters when the password is the only factor (SHALL); 8 only when the password is one part of enforced multi-factor authentication.** Most apps let users sign in with a password alone, so 15 is the number to build to. Length is what makes a password hard to guess; "Correct-Horse-Battery-Staple" beats "P@$$w0rd!".
 - **Allow at least 64 characters.** Password managers generate long random strings. Let them. (Watch the 72-byte bcrypt limit above.)
 - **No composition rules.** Don't require uppercase, digits, or symbols. They push users toward predictable substitutions and don't measurably improve strength.
 - **No periodic rotation.** Force a change only when you have evidence of compromise. Scheduled expiry produces `Summer2026!` → `Autumn2026!`.
@@ -87,7 +87,7 @@ Passkeys are the modern replacement for passwords. Apple, Google, and Microsoft 
 - **Nothing to reuse.** Users can't pick a weak password or reuse one from a site that got breached, because there's no password at all.
 - **They sync.** Modern passkeys back up and sync across a user's devices through their platform (iCloud Keychain, Google Password Manager) or a password manager, so losing one phone doesn't lock them out.
 
-**The easy path:** Don't implement WebAuthn (the underlying standard) by hand. The providers this guide already recommends — Clerk, Auth0, Supabase Auth, and others — support passkeys with a configuration toggle. Turn it on and let them handle the cryptography and the account-recovery edge cases.
+**The easy path:** Don't implement WebAuthn (the underlying standard; Level 3 became a W3C Recommendation in August 2026) by hand. The providers this guide already recommends — Clerk, Auth0, Supabase Auth, and others — support passkeys with a configuration toggle. Turn it on and let them handle the cryptography and the account-recovery edge cases.
 
 **If you configure WebAuthn yourself (or review what the AI generated), these settings matter:**
 - **RP ID** is your registrable domain (`example.com`), which lets the passkey work on every subdomain. It can never change without invalidating every credential, so choose it once.

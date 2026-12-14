@@ -11,7 +11,7 @@ Walk the user through these questions to understand their project and determine 
 3. **Use the wording below** (or natural variations). The questions are written in plain English deliberately.
 4. **Adapt based on answers.** Follow the skip logic noted in each question.
 5. **Be conversational, not interrogative.** This should feel like a helpful chat, not a form.
-6. **After all questions**, determine the tier using the logic at the end of this document.
+6. **After all questions**, determine the tier using the logic at the end of this document. `tier-definitions.md` is the single source for what raises a tier; the logic here is a condensation of it and must agree with it.
 7. **Generate PROJECT_PROFILE.md** using the template, then confirm it with the user.
 8. **Timelines, effort, and cost estimates:** vibeArchitecture users are usually **vibe coding** — building with you (the AI), not briefing a consulting firm. When they ask how long something takes or what it costs to *build*, **default to solo or tiny-team + AI** (nights, a weekend, incremental weeks). Do **not** lead with traditional software-project estimates (multi-month, multi-person, tens of thousands in labor) unless they explicitly want that framing (fundraising, hiring an agency, enterprise procurement). If both views help, give **AI-assisted first**, then a **labeled** traditional bracket. The **Cost Estimate** section of the profile template encodes the same idea.
 9. **Experience level must never be unknown.** Q0 records `experience_level` in the profile. If you open a project whose `PROJECT_PROFILE.md` is otherwise usable but **Experience level** is missing, still a placeholder, or not one of `beginner` / `intermediate` / `experienced`, ask the single question once before writing code (same wording as Q0 or the short form in `ARCHITECT.md` Step 2). Do not guess. If the user refuses to choose, default to `experienced` and note that they can say *"explain like I'm new"* anytime for more detail.
@@ -22,7 +22,7 @@ Walk the user through these questions to understand their project and determine 
 
 ### Q0: What's your background?
 
-*Ask:* "One more thing before we dive in — what's your background with building software?"
+*Ask:* "First, so I pitch my explanations right — what's your background with building software?"
 - **I'm new to this** — AI does most of the coding, I describe what I want
 - **I've built a few things** — I can read code and make changes, but I'm still learning
 - **I'm an experienced developer** — I have a software engineering background
@@ -92,14 +92,16 @@ If No and tier is Personal or Shared: simplifies security guidance significantly
 - Location tracking or movement data
 - Biometric data (face scans, fingerprints, voiceprints)
 - Data about children under 13 (or under 16 in the EU)
+- Confidential data that belongs to my employer or to my customers (internal documents, customer records, source code)
 - None of the above — just non-personal stuff (todos, game scores, preferences)
 
-**Tier upgrades based on answers:**
-- Health/medical data → upgrade to **Regulated**
+**Tier upgrades based on answers** (the same list as `tier-definitions.md`, "Regulated"):
+- Health/medical data → upgrade to **Regulated**. One exception: if the only health data is the builder's own (a tracker "just for me"), keep the tier from Q2. Ask *"Is that only your own data, or other people's too?"* when it isn't clear. Any other person's health data → **Regulated**.
 - Biometric data → upgrade to **Regulated** (special-category data under GDPR)
 - Data about children → upgrade to **Regulated**, and flag COPPA / GDPR-K age-verification and parental-consent obligations
-- Payment/financial data → upgrade to at least **Business**
-- Government IDs → upgrade to at least **Business**
+- Payment card or bank details that reach the app's own servers (card numbers, account numbers) → upgrade to **Regulated**. Payments taken only through a hosted checkout (Stripe Checkout or similar: the provider collects the card on its own page) do **not** change the tier; record "payments via hosted checkout" under Data sensitivity and load the PCI section of `rules/compliance.md`. If it is not clear which one the user means, ask.
+- Government IDs (SSN, driver's license, passport numbers) → upgrade to **Regulated**
+- Employer's or customers' confidential data → no tier change by itself. Record it under **Data sensitivity** and add a line to "Warnings and Flags": company policy, contracts, or the customer's own rules may limit where this data can be stored and which AI services may see it.
 - Names/emails/phone/location about **other people** → apply the **Privacy overlay** (load `rules/privacy.md`): the app owes users data-subject rights (access, deletion, consent). This is separate from tier and applies from Shared upward.
 
 **Also ask where the users are** (one line): *"Will any of your users be in the EU, UK, or California?"* If yes, note in the profile that GDPR / UK GDPR / CCPA obligations apply — this makes the Privacy overlay mandatory, not optional, even for a Public-tier app. It does **not** raise the tier: ordinary personal data about EU/UK/California users is the overlay's job, not Regulated's.
@@ -160,7 +162,7 @@ If "No idea": that's fine. Design for hundreds initially, make it possible to sc
 
 **Skip if Q2 was "Just me."**
 
-Record the answer as **Downtime impact** in the profile. If "Critical": upgrade to at least **Business**. If "Critical" is combined with sensitive data from Q4 (health, payment, biometric, government ID, children's data): **Regulated**.
+Record the answer as **Downtime impact** in the profile. Only "Critical" changes the tier: upgrade to at least **Business**. "Serious" is recorded and does not raise the tier. ("Critical" combined with sensitive data from Q4 — health, payment, biometric, government ID, children's data — is **Regulated**, which that data already requires.)
 
 ---
 
@@ -185,9 +187,11 @@ If their budget doesn't match typical costs for their tier, flag it honestly but
 
 ### Q10: New project or existing code?
 
+**Settle this early.** If the working directory already holds code, or the user has said they are adding to a project, treat the answer as "existing": run the Existing Project Analysis below right after Q1, and ask only the questions the code cannot answer. Ask Q10 out loud only when it isn't already obvious.
+
 *Ask:* "Are we starting from scratch, or adding to an existing project?"
 - **Starting from scratch** — proceed to Q10.5, then Tier Determination Logic below.
-- **Adding to existing code** — proceed to Q10.5, then Existing Project Analysis below, then Tier Determination.
+- **Adding to existing code** — if you have not analyzed the code yet, do the Existing Project Analysis below now, then Q10.5, then Tier Determination.
 
 ---
 
@@ -212,7 +216,7 @@ Record as `ai_usage` in the profile:
 
 ## Existing Project Analysis
 
-When the user has an existing codebase, analyze it BEFORE completing the questionnaire. Many answers can be detected automatically, saving the user from answering questions the code already answers. Ask the user only for information that can't be determined from the codebase.
+When the user has an existing codebase, analyze it BEFORE completing the questionnaire — as soon as you know there is existing code (see Q10), not after the last question. Many answers can be detected automatically, saving the user from answering questions the code already answers. Ask the user only for information that can't be determined from the codebase.
 
 ### What to Analyze
 
@@ -352,13 +356,21 @@ Start with Q2 answer:
   "Paying customers"     → Business
 
 Then check for upgrades (tier can only go UP):
-  Q4 has health/medical data            → Regulated
-  Q4 has biometric data                 → Regulated
-  Q4 has payment/financial data          → at least Business
-  Q4 has government IDs                  → at least Business
+  Q4 has health/medical data about anyone
+    other than the builder               → Regulated
+    (only the builder's own health data  → no change)
+  Q4 has biometric data                  → Regulated
+  Q4 has card/bank details on own servers → Regulated (hosted checkout only: no change, load PCI section)
+  Q4 has government IDs                  → Regulated
   Q4 has children's data                 → Regulated (flag COPPA / GDPR-K)
   Q8 is "Critical"                       → at least Business
   Q8 is "Critical" + sensitive data (Q4) → Regulated
+
+Q8 "Serious" and Q4 "employer's or customers' confidential data" are
+recorded in the profile and do not change the tier.
+
+This block condenses intake/tier-definitions.md, which is the single
+source: if the two ever disagree, tier-definitions.md wins.
 
 Ordinary personal data (names, emails) and EU/UK/California users do NOT
 raise the tier — they turn on the Privacy overlay below.
@@ -427,26 +439,34 @@ If "Yes" combined with "Multiple teams" from Q11: this is a strong signal for se
 
 ### Architecture Style Determination
 
+The four signals are the checklist in `rules/system-design.md` ("When to Consider Decomposition"), which is the canonical version; the questions map onto it like this:
+
 ```
 Default: Monolith (all projects start here)
 
-Consider service decomposition if 2+ of these are true:
-  Q11 = "Multiple teams"
-  Q12 = "Yes" (independent scaling needs)
-  Q13 = "Yes" (independent deployment needs)
-  Q14 = "Yes" (clear domain boundaries)
+Count how many of the rules/system-design.md signals are true:
+  1. Multiple teams (3+) blocked on each other
+       Q11 = "Multiple teams" and Q13 = "Yes" (independent deployment needs)
+  2. Radically different scaling profiles
+       Q12 = "Yes"
+  3. A regulatory or security boundary requires strict isolation
+       Q14 = "Yes" and the boundary is regulatory or security
+       (PCI scope, HIPAA-covered data), or the tier is Regulated with
+       one domain holding the regulated data
+  4. A specific seam causes measurable delivery friction
+       Only for existing systems, with evidence (incidents, delays).
+       A new project cannot have this one yet.
+
+Q14 = "Yes" without a regulatory or security reason is not a signal
+by itself: clear domains are what a well-structured monolith has.
 
 If 0–1 are true: Monolith. Record as "Monolith" in the profile.
-If 2 are true: Modular monolith with clear boundaries. Record as "Modular monolith."
-  Flag: "Your project has some signals pointing toward services, but a
-  well-structured monolith with clear internal boundaries is the right
-  starting point. When the boundaries prove themselves, they become
-  natural extraction points."
-If 3–4 are true: Services may be justified. Record as "Services — evaluate."
+If 2+ are true: Service decomposition deserves serious evaluation.
+  Record as "Modular monolith — evaluate services."
   Flag: "Your team structure and scaling needs suggest services may be
-  appropriate. But start with the boundaries clearly defined in a
-  monolith or modular monolith. Extract services from proven boundaries
-  — don't design them from scratch."
+  appropriate. Start with the boundaries clearly defined in a modular
+  monolith, and extract services from boundaries that have proven
+  themselves — don't design them from scratch."
 ```
 
 Even when the determination suggests services, the AI should emphasize the Strangler Fig approach: prove the boundaries in a monolith, then extract incrementally. See `guides/system-design/architecture-styles.md` for the detailed decision framework.

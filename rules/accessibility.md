@@ -7,7 +7,7 @@
 
 - Accessibility means people with vision, hearing, motor, and cognitive disabilities can use your application: screen readers, keyboard-only, voice control, high-contrast settings.
 - It is not optional for public applications: the ADA (US), the European Accessibility Act (EU), and equivalents elsewhere require it, and lawsuits are common.
-- **Target: WCAG 2.2 Level AA**, the level laws and procurement standards (EN 301 549, Section 508, ADA Title II) reference. The rules below cover AA, including criteria new in 2.2.
+- **Target: WCAG 2.2 Level AA**, the level that satisfies the laws and procurement standards: EN 301 549 v4.1.1 (2026) cites 2.2, while its predecessor and ADA Title II cite 2.1 and Section 508 cites 2.0, all covered by 2.2. The rules below cover AA, including criteria new in 2.2.
 - Accessibility improves usability for everyone; build it in from the start, because retrofitting costs roughly 10x.
 
 ## Structure and Semantics

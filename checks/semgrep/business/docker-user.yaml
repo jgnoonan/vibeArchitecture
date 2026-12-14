@@ -9,18 +9,11 @@ rules:
       va_rules: [INFRA-027]
       cwe: "CWE-250: Execution with Unnecessary Privileges"
       confidence: MEDIUM
-    patterns:
-      - pattern-either:
-          - pattern: CMD ...
-          - pattern: ENTRYPOINT ...
-      - pattern-not-inside: |
-          USER $U
-          ...
-      - pattern-not-inside: |
-          USER $U
-          ...
-          USER root
-          ...
+    # Per build stage: the first CMD/ENTRYPOINT in a stage that has no USER
+    # line before it. A USER in an earlier stage (a builder) does not carry
+    # over to the stage that follows its FROM. A stage that sets USER root is
+    # left to va-docker-explicit-root-user.
+    pattern-regex: '(?msi)^FROM\s(?:(?!^FROM\s)(?!^USER\s).)*?^\K(?:CMD|ENTRYPOINT)\b[^\n]*'
 
   - id: va-docker-explicit-root-user
     languages: [dockerfile]

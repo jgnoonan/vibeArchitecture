@@ -27,3 +27,16 @@ def handler():
         app.logger.exception("work failed")
         # ok: va-error-details-in-response-py
         return jsonify(error="Something went wrong"), 500
+
+
+class Tracer:
+    def enable(self):
+        # ok: va-debug-mode-enabled-py
+        self.debug = True
+
+
+def configure(flask_app):
+    # ruleid: va-debug-mode-enabled-py
+    app.debug = True
+    # ruleid: va-debug-mode-enabled-py
+    flask_app.debug = True

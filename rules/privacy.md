@@ -6,7 +6,7 @@
 
 ## Why this applies to "ordinary" apps
 
-Most privacy laws are triggered by **who your users are**, not by how big or serious your app is. If you have EU/UK users, GDPR applies. If you have US users, California (CCPA/CPRA) and roughly twenty other states now have comprehensive privacy laws with broadly similar rights — thresholds vary, and several have none for sensitive data. A hobby-scale Public app with real signups almost always falls under at least one of these. You don't need to be "Regulated" to owe users these basics.
+Most privacy laws are triggered by **who your users are**, not by how big or serious your app is. If you have EU/UK users, GDPR applies. If you have US users, California (CCPA/CPRA) and more than twenty other states now have comprehensive privacy laws (four more were enacted in 2026, taking effect in 2027-2028) with broadly similar rights — thresholds vary, and several have none for sensitive data. A hobby-scale Public app with real signups almost always falls under at least one of these. You don't need to be "Regulated" to owe users these basics.
 
 ## Collect Less
 
@@ -22,7 +22,7 @@ Design the schema so these are possible from day one — retrofitting them is pa
 - **Right to deletion / erasure:** A user can request that their personal data be deleted. Your schema must make this achievable — know every table, log, cache, backup, and third-party service (analytics, email provider, AI provider) that holds their data. See the soft-delete note below.
 - **Right to rectification:** A user can correct wrong data about themselves.
 - **Right to object / withdraw consent:** If processing relies on consent (marketing email, non-essential tracking), withdrawing it must be as easy as giving it.
-- **Rights around automated decisions:** If software (including an LLM) makes or materially shapes a decision with legal or similarly significant effects on a person — credit, hiring, housing, pricing, account termination — GDPR Art. 22 and the CCPA ADMT regulations (phasing in through 2027) give the person a right to notice, to opt out or contest, to a human review, and to a meaningful explanation of the logic. Architecturally: keep a human-review path, log the inputs and the decision, and never let a model be the sole decider for these.
+- **Rights around automated decisions:** If software (including an LLM) makes or materially shapes a decision with legal or similarly significant effects on a person — credit, hiring, housing, pricing, account termination — GDPR Art. 22 and the CCPA ADMT regulations (duties apply from 1 January 2027) give the person a right to notice, to opt out or contest, to a human review, and to a meaningful explanation of the logic. Architecturally: keep a human-review path, log the inputs and the decision, and never let a model be the sole decider for these.
 
 ## Soft Delete vs. Real Deletion
 
@@ -61,8 +61,9 @@ Design the schema so these are possible from day one — retrofitting them is pa
 - If user content may be used to train or fine-tune models — yours or a provider's — say so in the notice and offer an opt-out. Default to providers that don't train on your API traffic (`rules/multi-agent.md`).
 - Define a retention period for each category of personal data and delete/anonymize past it. "Keep everything forever" is a liability, not a feature.
 - If you have a data breach involving personal data, most regimes require prompt notification (GDPR: authorities within 72 hours where feasible). Have a rough plan before you need it; `checklists/something-broke.md` is the starting point.
-- Pending: the EU's Digital Omnibus package proposes GDPR amendments (narrower definition of personal data for pseudonymized sets, an AI-training legitimate-interest basis, cookie-consent changes). Proposals only as of August 2026 — track them; don't build to them yet.
+- UK users: provide a way to complain about how you handle their data, acknowledge within 30 days, and tell them the outcome (Data (Use and Access) Act 2025, in force since 19 June 2026).
+- Pending: the EU's Digital Omnibus package proposes GDPR amendments (narrower definition of personal data for pseudonymized sets, an AI-training legitimate-interest basis, cookie-consent changes). Still proposals as of December 2026 (the Council's October position drops the narrower definition of personal data; Parliament has not voted) — track them; don't build to them yet.
 
 ## When to escalate to Regulated
 
-If you handle **health data, payment card data, government IDs, biometric data, or children's data**, this overlay is not enough — the project is Regulated. Load `rules/compliance.md` for audit trails, encryption standards, and regulation-specific requirements (HIPAA, PCI-DSS, GDPR special categories, SOC 2).
+If you handle **health data about anyone other than yourself, payment card data, government IDs, biometric data, or children's data**, this overlay is not enough — the project is Regulated. (Taking payments through a hosted checkout, where card numbers never reach your servers, is not handling card data: load only the PCI DSS section, per `rules/_index.md`.) Load `rules/compliance.md` for audit trails, encryption standards, and regulation-specific requirements (HIPAA, PCI-DSS, GDPR special categories, SOC 2).

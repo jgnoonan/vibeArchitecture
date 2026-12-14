@@ -8,7 +8,7 @@
 
 Work through this checklist with your AI agent. For each item, ask: *"Is this done? If not, help me set it up."* Items marked **Critical** must be completed before launch. Items marked **Important** should be addressed within the first month. Items marked **Recommended** can be prioritized after launch.
 
-You don't need to complete everything in one session. This is a roadmap, not a gate.
+You don't need to complete everything in one session. The **Critical** sections are the gate: launch waits for them. Everything else is a roadmap you work through after launch, in the order above.
 
 ---
 
@@ -16,7 +16,7 @@ You don't need to complete everything in one session. This is a roadmap, not a g
 
 - [ ] **No secrets in code.** All API keys, database passwords, and credentials are in environment variables — not in source code, config files, or comments. Run: *"Scan the codebase for hardcoded secrets."*
 - [ ] **HTTPS everywhere.** All traffic is encrypted. HTTP requests redirect to HTTPS. No mixed content.
-- [ ] **Authentication is production-ready.** Sessions expire, passwords are hashed with a modern algorithm (bcrypt, argon2), account lockout after failed attempts, password reset works.
+- [ ] **Authentication is production-ready.** Sessions expire, passwords are hashed with a modern algorithm (bcrypt, argon2), login, signup, and password reset are rate limited per IP and per account with a growing delay (lockout only as a last resort, and it notifies the account owner), password reset works.
 - [ ] **Admin accounts require MFA.** Every account that can change other users' data, billing, or configuration has multi-factor authentication turned on — passkeys or an authenticator app, not SMS.
 - [ ] **CSRF protection is on.** State-changing requests from browsers carry a CSRF token or use SameSite cookies plus origin checks. Ask: *"Show me how a forged form post from another site would be rejected."*
 - [ ] **Guards fail closed.** If an authorization check, feature flag, or rate limiter errors out (service down, misconfigured), the request is denied — not allowed. Ask your AI to grep for guards that return "allow" on exception.
@@ -109,7 +109,7 @@ You don't need to complete everything in one session. This is a roadmap, not a g
 ## Legal and Disclosure (Important)
 
 - [ ] **If you have AI features, users are told.** Anywhere a user is talking to an AI, or content was AI-generated, that is disclosed in the interface (the EU AI Act transparency duties, and plain honesty). See `rules/compliance.md`.
-- [ ] **If you sell software or connected devices in the EU: Cyber Resilience Act reporting is ready.** From 11 September 2026, actively exploited vulnerabilities and severe incidents must be reported to ENISA within 24 hours of awareness. Know who files the report and how. See `rules/compliance.md`.
+- [ ] **If you sell software or connected devices in the EU: Cyber Resilience Act reporting is ready.** Since 11 September 2026, actively exploited vulnerabilities and severe incidents must be reported within 24 hours of awareness, through ENISA's Single Reporting Platform to your coordinating CSIRT. Know who files the report and how. See `rules/compliance.md`.
 
 ## Regulated Tier: Additional Items
 

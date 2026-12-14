@@ -13,6 +13,18 @@ rules:
       - pattern-either:
           - pattern: requests.$M(...)
           - pattern: requests.Session().$M(...)
+          # s = requests.Session(); s.get(url)
+          - patterns:
+              - pattern: $S.$M(...)
+              - pattern-either:
+                  - pattern-inside: |
+                      $S = requests.Session()
+                      ...
+                  - pattern-inside: |
+                      with requests.Session() as $S:
+                          ...
+              - pattern-not: $S.$M(..., timeout=$T, ...)
+              - pattern-not: $S.$M(..., **$KW)
       - metavariable-regex:
           metavariable: $M
           regex: ^(get|post|put|patch|delete|head|options|request)$

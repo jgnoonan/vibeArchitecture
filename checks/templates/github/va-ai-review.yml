@@ -12,8 +12,10 @@ permissions: {}
 
 jobs:
   review:
-    # Secrets are not available to fork PRs; skip them and drafts.
-    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    # Secrets are not available to fork or Dependabot PRs; skip them and drafts.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -26,8 +28,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Fetch the vibeArchitecture rules this project pinned
-        run: git clone --depth 1 --branch "v$(cat .va/VERSION)" https://github.com/jgnoonan/vibeArchitecture .va-rules
-      - uses: anthropics/claude-code-action@756cc22e19660d20e8cc9496b4f242475a7f7790 # v1.0.235
+        run: |
+          git clone --depth 1 --branch "v$(cat .va/VERSION)" https://github.com/jgnoonan/vibeArchitecture .va-rules
+          # The rules become instructions for the reviewer: refuse a release tag that
+          # no longer points at the commit recorded when the checks were installed.
+          if [ -s .va/COMMIT ] && [ "$(git -C .va-rules rev-parse HEAD)" != "$(cat .va/COMMIT)" ]; then
+            echo "::error::vibeArchitecture tag v$(cat .va/VERSION) is not the commit recorded in .va/COMMIT"; exit 1
+          fi
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
@@ -43,5 +51,8 @@ jobs:
             4. Before reporting a finding, trace it end to end in the source. Drop anything you can't confirm.
             5. Post inline comments on specific lines, then one summary comment listing each finding with its
                rule id (e.g. SEC-048), severity, and the fix. If nothing survives verification, say so briefly.
+          # --permission-mode default keeps --allowedTools a strict list (since v1.0.273
+          # sessions otherwise run in auto mode, where other tool calls can be approved).
           claude_args: |
+            --permission-mode default
             --allowedTools "Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),mcp__github_inline_comment__create_inline_comment"

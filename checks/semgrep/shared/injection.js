@@ -128,3 +128,95 @@ app.get("/users/:id/go", (req, res) => {
   // ok: va-open-redirect-js
   res.redirect("/user/" + req.params.id);
 });
+
+// --- 1.7.0: variants and false positives found in review ---
+const TABLE = "users";
+async function sqlVariants(db, req, id) {
+  const sql = `SELECT * FROM users WHERE name = '${req.query.name}'`;
+  // ruleid: va-sql-string-building-js
+  await db.query(sql);
+  let q = "SELECT * FROM users WHERE id = " + req.params.id;
+  // ruleid: va-sql-string-building-js
+  await db.execute(q);
+  // ok: va-sql-string-building-js
+  await db.query(`SELECT * FROM ${TABLE} WHERE id = $1`, [id]);
+  const fixed = "SELECT * FROM users WHERE id = $1";
+  // ok: va-sql-string-building-js
+  await db.query(fixed, [id]);
+}
+
+function htmlSanitized(el, dirty, sanitizeHtml) {
+  // ok: va-raw-html-sink-js
+  el.innerHTML = sanitizeHtml(dirty);
+  // ruleid: va-raw-html-sink-js
+  el.innerHTML = render(dirty);
+}
+
+const { promisify } = require("util");
+const cp = require("child_process");
+const execAsync = promisify(exec);
+async function shellVariants(req) {
+  // ruleid: va-shell-command-building-js
+  await execAsync(`ls ${req.query.dir}`);
+  // ruleid: va-shell-command-building-js
+  cp.spawn("sh", ["-c", req.body.cmd]);
+  // ok: va-shell-command-building-js
+  await execAsync("ls -la");
+  // ok: va-shell-command-building-js
+  cp.spawn("sh", ["-c", "ls -la"]);
+  // ok: va-shell-command-building-js
+  cp.spawn("convert", ["-c", req.body.file]);
+}
+
+app.get("/file2", (req, res) => {
+  // ruleid: va-path-from-request-js
+  fs.readFile(unsafeJoin(req.query.f), () => {});
+  // ok: va-path-from-request-js
+  fs.readFile(safeJoin(ROOT, req.query.f), () => {});
+});
+
+app.post("/preview2", async (req, res) => {
+  // ruleid: va-ssrf-request-url-js
+  await fetch(invalidUrlFallback(req.body.url));
+});
+
+app.get("/login/done2", (req, res) => {
+  // ruleid: va-open-redirect-js
+  res.redirect(disallowedTarget(req.query.next));
+});
+
+app.get("/proxy/:id", async (req, res) => {
+  // ok: va-ssrf-request-url-js
+  await fetch(`${process.env.USERS_SERVICE}/users/${req.params.id}`);
+  // ok: va-ssrf-request-url-js
+  await fetch(`https://api.example.com/v1/users/${req.params.id}`);
+  // ok: va-ssrf-request-url-js
+  await fetch("https://api.example.com/v1/users/" + req.params.id);
+  // ruleid: va-ssrf-request-url-js
+  await fetch(`https://api.example.com${req.query.path}`);
+  // ruleid: va-ssrf-request-url-js
+  await fetch(`https://${req.query.host}/v1/status`);
+});
+
+async function frontEnd(route) {
+  // ok: va-ssrf-request-url-js
+  return fetch(`/api/items/${route.params.id}`);
+}
+
+app.post("/webhook", async (req, res) => {
+  // ok: va-mass-assignment-js
+  const sig = crypto.createHmac("sha256", secret).update(req.body).digest("hex");
+  const hmac = crypto.createHmac("sha256", secret);
+  // ok: va-mass-assignment-js
+  hmac.update(req.body);
+  const upstream = await fetch("https://api.example.com/v1/export");
+  // ok: va-mass-assignment-js
+  return new Response(upstream.body);
+});
+
+app.put("/users/:id", async (req, res) => {
+  // ruleid: va-mass-assignment-js
+  await user.update(req.body);
+  // ruleid: va-mass-assignment-js
+  const u = new User(req.body);
+});

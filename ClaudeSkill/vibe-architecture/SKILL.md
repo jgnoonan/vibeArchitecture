@@ -1,21 +1,20 @@
 ---
 name: vibe-architecture
-description: Apply architectural guardrails when building software. Runs an intake questionnaire to determine the project's tier, then enforces security, reliability, and best practice rules appropriate to the tier while writing code.
+description: Architectural guardrails for building software with AI. Use when the user asks to build, extend, review or deploy an app, website, API, mobile app, script or any other software project; asks for code in a new or existing project; asks about security, architecture, data handling, testing or deployment practices for their project; or mentions vibeArchitecture by name. Runs a short intake to determine the project's tier (Personal, Shared, Public, Business, Regulated), then applies the security, reliability, privacy and compliance rules for that tier while writing code.
+license: MIT
+metadata:
+  version: "1.7.0"
 ---
 
 # vibeArchitecture
 
-**Framework version:** 1.6.0
+**Framework version:** 1.7.0
 
 Architectural guardrails for AI-generated code. When the user asks you to build software, follow this skill's instructions to ensure the code is secure, reliable, and production-ready.
 
 ## When to Activate
 
-Activate this skill when:
-- The user asks you to build an app, website, API, or any software project
-- The user asks you to write code for a new or existing project
-- The user mentions "vibeArchitecture" by name
-- The user asks about security, architecture, or deployment best practices for their project
+The triggers are in this skill's `description` (the only text loaded before activation): building or extending any software project, writing code for a new or existing project, questions about security, architecture or deployment for the user's project, or a mention of "vibeArchitecture".
 
 ## Step 1: Check for an Existing Project Profile
 
@@ -45,18 +44,19 @@ Get a one-sentence description.
 **Q3: "What kind of information will it store?"**
 - Names, emails, phone numbers, location → personal data about other people: apply the **Privacy overlay** (load `privacy.md`) — export, deletion, and consent obligations
 - Passwords → note (system handles this even if user doesn't realize)
-- Payment/financial data → upgrade to at least **Business**
-- Health/medical data → upgrade to **Regulated**
+- Payment card or bank details that reach the app's own servers → upgrade to **Regulated**. Payments taken only through a hosted checkout (Stripe Checkout or similar) do not change the tier: record it and apply the PCI section of the compliance rules. Ask which it is when unclear.
+- Health/medical data about anyone other than the builder → upgrade to **Regulated**. Only the builder's own health data ("just for me") → no change; ask if it isn't clear.
 - Biometric data (face, fingerprint) → upgrade to **Regulated**
-- Government IDs → upgrade to at least **Business**
+- Government IDs (SSN, driver's license, passport) → upgrade to **Regulated**
 - Children's data → upgrade to **Regulated** (COPPA / GDPR-K, age verification)
+- Employer's or customers' confidential data → no tier change; record it and flag that company policy or contracts may limit where it is stored and which AI services may see it
 - Nothing sensitive → no change
 
 Also ask: **"Will any users be in the EU, UK, or California?"** If yes, the Privacy overlay (`privacy.md`) is mandatory even at Public tier.
 
 **Q4: "Imagine it goes down completely. What's the impact?"** (Skip for Personal tier)
 - No big deal / Annoying → no change
-- Serious → note it; consider **Business** if a business depends on it
+- Serious (people can't do their work) → record it; no tier change
 - Critical (money lost, legal issues, people harmed) → upgrade to at least **Business**; combined with sensitive data → **Regulated**
 Record the answer as `downtime_impact` in the profile.
 
@@ -75,13 +75,18 @@ Record as `platform`: web / mobile-native / both / other. A native mobile app (i
 ```
 Start with Q2 answer as the base tier.
 Then check for upgrades (tier can only go UP):
-  Q3 has health/medical data → Regulated
+  Q3 has health/medical data about anyone other than the builder → Regulated
+    (only the builder's own health data → no change)
   Q3 has biometric data → Regulated
-  Q3 has payment/financial data → at least Business
-  Q3 has government IDs → at least Business
+  Q3 has card/bank details on own servers → Regulated (hosted checkout only: no change)
+  Q3 has government IDs → Regulated
   Q3 has children's data → Regulated
   Q4 is "Critical" → at least Business
   Q4 is "Critical" + sensitive data → Regulated
+  Q4 "Serious" → recorded, no change
+
+This condenses assets/tier-definitions.md, which is the single source:
+if the two disagree, tier-definitions.md wins.
 
 Ordinary personal data (names, emails) and EU/UK/California users do NOT
 raise the tier — they turn on the Privacy overlay below.
@@ -96,22 +101,7 @@ Then apply the Privacy overlay (independent of tier — an add-on, not an upgrad
 Tell the user their tier and what it means. Be encouraging:
 "Based on your answers, this is a [tier] project. That means I'll apply [brief description] rules. Nothing scary -- just smart defaults."
 
-Create a `PROJECT_PROFILE.md` with the answers:
-
-```markdown
-# Project Profile
-
-- **Project name:** [from conversation]
-- **Description:** [from conversation]
-- **Date created:** [today's date]
-- **Tier:** [Personal / Shared / Public / Business / Regulated]
-- **Experience level:** [beginner / intermediate / experienced]
-- **Data sensitivity:** [from conversation]
-- **AI usage:** [none / single-llm / multi-agent]
-- **Platform:** [web / mobile-native / both / other]
-- **Downtime impact:** [no big deal / annoying / serious / critical]
-- **New or existing:** [new / existing]
-```
+Create `PROJECT_PROFILE.md` from `assets/project-profile-template.md` (the full template this skill ships). Fill in every field the conversation answered — at minimum the tier, experience level, data sensitivity and privacy overlay, downtime impact, AI usage, platform, and new or existing — and leave `[To be filled in]` only where the user has not decided yet. Keep the template's `**Tier:**` line format: the checks installer reads the tier from it.
 
 ## Step 3: Apply Rules by Tier
 
@@ -146,7 +136,8 @@ As you help the user build:
 - When a change introduces a migration, code generation, a release build, user-facing UI, or a third-party payload, wire the matching check in the same change. When you fix a bug, add the test that fails on the broken version.
 - When a rule prevents something the user asks for, explain WHY in plain language
 - When you're unsure about an architectural decision, say so
-- If the user asks "why?" about any rule, explain the reasoning. Use the detailed explanation files in `references/` for context. Use analogies when helpful.
+- If the user asks "why?" about any rule, explain the reasoning from the rule file itself, with an analogy when helpful. The rule files cite `guides/...`, `checklists/...` and `appendices/...` paths: those longer explanations and checklists are in the full framework (https://github.com/jgnoonan/vibeArchitecture), not in this skill. Say so and offer the link instead of inventing their content.
+- **Before adding a dependency, check that it exists and is the one you mean** (exact name, publisher, recent releases on its registry). AI assistants invent plausible package names, and attackers register them.
 
 ## How to Communicate
 
@@ -174,7 +165,7 @@ In Claude Code, `PROJECT_PROFILE.md` is a real file in the project root and pers
 
 ## Reference Files
 
-The `references/` directory contains the detailed rule files for each tier. Load them based on the tier determination above. Each file is compact (80-120 lines) and designed to be loaded into context efficiently.
+The `references/` directory contains the detailed rule files for each tier. Load them based on the tier determination above. Each file is compact (roughly 50-160 lines) and designed to be loaded into context efficiently.
 
 The `assets/` directory contains:
 - `tier-definitions.md` -- Detailed explanation of what each tier means
@@ -184,4 +175,4 @@ The `assets/` directory contains:
 
 vibeArchitecture is open source (MIT licensed). For the full framework with detailed guides, checklists, and IDE integrations: https://github.com/jgnoonan/vibeArchitecture
 
-Install locations: Claude.ai — upload the ZIP under Settings > Capabilities. Claude Code — copy this folder to `.claude/skills/vibe-architecture/` (project) or `~/.claude/skills/vibe-architecture/` (personal).
+Install locations: Claude.ai — open Plugins, choose Add, then Upload, and select the ZIP (on older layouts: Customize > Skills > Upload a skill). Claude Code — copy this folder to `.claude/skills/vibe-architecture/` (project) or `~/.claude/skills/vibe-architecture/` (personal).

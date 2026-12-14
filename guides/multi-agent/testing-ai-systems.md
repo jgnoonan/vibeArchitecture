@@ -189,7 +189,7 @@ If you have no AI testing today:
 
 2. **Build a small evaluation dataset.** Pick 20 representative inputs for your most important agent. Run them, review the outputs, and save the good ones as your baseline.
 
-3. **Add guardrail tests.** Write 5–10 adversarial inputs (prompt injections, out-of-scope requests) and verify your guardrails catch them.
+3. **Add guardrail tests.** Write 5–10 adversarial inputs (prompt injections, out-of-scope requests) and verify your guardrails catch them. When you are ready to go further, the OWASP GenAI Red Teaming Manual (`appendices/further-reading.md`) is a structured way to plan adversarial testing.
 
 4. **Add cost assertions.** In your pipeline tests, assert that total tokens stay under a budget. This prevents runaway costs from sneaking into production.
 

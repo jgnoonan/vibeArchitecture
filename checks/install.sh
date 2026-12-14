@@ -19,11 +19,14 @@
 set -euo pipefail
 shopt -u patsub_replacement 2>/dev/null || true  # bash 5.2: keep "&" literal in substitutions
 
-VA_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VA_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TPL="$VA_ROOT/checks/templates"
 TIER=""; CI_KIND=""; AGENTS="claude,cursor"; UPDATE=""; DRY=""; PROJECT=""
 
 while [ $# -gt 0 ]; do
+  case "$1" in
+    --tier|--ci|--agents) [ $# -ge 2 ] || { echo "install.sh: $1 needs a value" >&2; exit 2; } ;;
+  esac
   case "$1" in
     --tier) shift; TIER="${1:-}" ;;
     --ci) shift; CI_KIND="${1:-}" ;;
@@ -38,7 +41,8 @@ while [ $# -gt 0 ]; do
 done
 
 PROJECT="${PROJECT:-$(pwd)}"
-PROJECT="$(cd "$PROJECT" && git rev-parse --show-toplevel 2>/dev/null)" || { echo "install.sh: $PROJECT is not inside a git repository (run git init first)" >&2; exit 2; }
+TOP="$(cd "$PROJECT" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null)" || { echo "install.sh: $PROJECT is not inside a git repository (run git init first)" >&2; exit 2; }
+PROJECT="$TOP"
 if [ "$PROJECT" = "$VA_ROOT" ]; then echo "install.sh: run this from your project, not from the vibeArchitecture repo" >&2; exit 2; fi
 cd "$PROJECT"
 
@@ -46,29 +50,53 @@ say() { printf '%s\n' "$*"; }
 act() { if [ -n "$DRY" ]; then say "  would: $*"; else say "  $*"; fi; }
 
 # ------------------------------------------------------------------ tier ---
+# Order: --tier, then the tier this project was installed with (.va/config.sh, so
+# --update never drops rules), then PROJECT_PROFILE.md.
+TIER_FROM="--tier"
+if [ -z "$TIER" ] && [ -f .va/config.sh ]; then
+  TIER=$(sed -n "s/^VA_TIER=[\"']\{0,1\}\([A-Za-z]*\).*/\1/p" .va/config.sh | head -1 | tr 'A-Z' 'a-z')
+  TIER_FROM=".va/config.sh"
+fi
 if [ -z "$TIER" ] && [ -f PROJECT_PROFILE.md ]; then
-  TIER=$(sed -n 's/^\*\*Tier:\*\*[[:space:]]*\([A-Za-z]*\).*/\1/p' PROJECT_PROFILE.md | head -1 | tr 'A-Z' 'a-z')
+  # Accepts "**Tier:** Business", "- **Tier:** Business" and "**Tier:** 4 (Business)".
+  tier_line=$(grep -m1 -E '\*\*Tier:?\*\*' PROJECT_PROFILE.md | tr 'A-Z' 'a-z' || true)
+  for t in personal shared public business regulated; do
+    case "$tier_line" in *"$t"*) TIER=$t; break ;; esac
+  done
+  TIER_FROM="PROJECT_PROFILE.md"
+  if [ -n "$tier_line" ] && [ -z "$TIER" ]; then
+    echo "install.sh: PROJECT_PROFILE.md has a Tier line I cannot read: $tier_line" >&2
+    echo "            Pass --tier personal|shared|public|business|regulated." >&2
+    exit 2
+  fi
 fi
 case "$TIER" in
   personal|shared|public|business|regulated) ;;
-  "") TIER=shared; say "No tier given and none found in PROJECT_PROFILE.md; using 'shared'. Pass --tier to change it." ;;
+  "") TIER=shared; TIER_FROM="default"; say "No tier given and none found in .va/config.sh or PROJECT_PROFILE.md; using 'shared'. Pass --tier to change it." ;;
   *) echo "install.sh: unknown tier '$TIER'" >&2; exit 2 ;;
 esac
 TIERS="personal shared public business regulated"
 tier_dirs() { local t; for t in $TIERS; do [ -d "$VA_ROOT/checks/semgrep/$t" ] && echo "$t"; [ "$t" = "$TIER" ] && break; done; }
 
 VERSION=$(sed -n 's/^\*\*Framework version:\*\*[[:space:]]*//p' "$VA_ROOT/ARCHITECT.md" | head -1)
+# The default branch, not whichever branch the checks are being added on.
 BRANCH=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##' || true)
+if [ -z "$BRANCH" ]; then
+  for b in main master trunk; do
+    if git show-ref -q --verify "refs/remotes/origin/$b" || git show-ref -q --verify "refs/heads/$b"; then BRANCH=$b; break; fi
+  done
+fi
 [ -z "$BRANCH" ] && BRANCH=$(git branch --show-current 2>/dev/null || true)
 [ -z "$BRANCH" ] && BRANCH=main
 if [ -z "$CI_KIND" ]; then
-  if [ -d .github ] || git remote -v 2>/dev/null | grep -q 'github\.com'; then CI_KIND=github
-  elif [ -f .gitlab-ci.yml ] || git remote -v 2>/dev/null | grep -q 'gitlab'; then CI_KIND=gitlab
+  remotes=$(git remote -v 2>/dev/null || true)
+  if [ -d .github ] || grep -q 'github\.com' <<<"$remotes"; then CI_KIND=github
+  elif [ -f .gitlab-ci.yml ] || grep -q 'gitlab' <<<"$remotes"; then CI_KIND=gitlab
   else CI_KIND=none; fi
 fi
 
 say "vibeArchitecture checks $VERSION -> $PROJECT"
-say "  tier: $TIER   ci: $CI_KIND   agents: $AGENTS   branch: $BRANCH${UPDATE:+   (update)}"
+say "  tier: $TIER (from $TIER_FROM)   ci: $CI_KIND   agents: $AGENTS   branch: $BRANCH${UPDATE:+   (update)}"
 
 # --------------------------------------------------------- copy helpers ---
 put() { # put <src> <dest> <owned: framework|project>
@@ -94,6 +122,11 @@ if [ -z "$DRY" ]; then
     cp "$VA_ROOT/checks/semgrep/$t"/*.yaml ".va/semgrep/$t/"
   done
   printf '%s\n' "$VERSION" > .va/VERSION
+  # When installing from the release tag, record its commit so CI can tell if the tag moves.
+  rm -f .va/COMMIT
+  if [ "$(git -C "$VA_ROOT" describe --exact-match --tags HEAD 2>/dev/null)" = "v$VERSION" ]; then
+    git -C "$VA_ROOT" rev-parse HEAD > .va/COMMIT
+  fi
   chmod +x .va/check .va/baseline.py .va/hooks/guard.sh
 fi
 act "rules  .va/semgrep/ ($(tier_dirs | tr '\n' ' ')) and .va/VERSION = $VERSION"
@@ -154,6 +187,7 @@ case "$CI_KIND" in
   github)
     fill "$TPL/github/va-checks.yml" .github/workflows/va-checks.yml
     put "$TPL/github/ruleset.json" .va/github-ruleset.json project
+    put "$TPL/github/CODEOWNERS.example" .va/CODEOWNERS.example framework
     case "$TIER" in business|regulated) fill "$TPL/github/va-ai-review.yml" .github/workflows/va-ai-review.yml ;; esac ;;
   gitlab) put "$TPL/gitlab/va-checks.gitlab-ci.yml" .va/va-checks.gitlab-ci.yml project ;;
 esac
@@ -165,9 +199,15 @@ merge_json() { # merge_json <template> <dest>: add our hook entries to an existi
   if ! command -v python3 >/dev/null 2>&1; then say "  MERGE BY HAND: add the hook from $src to $dest"; return; fi
   act "merge  hook into $dest"
   [ -n "$DRY" ] && return
-  python3 - "$src" "$dest" <<'PY'
+  python3 - "$src" "$dest" <<'PY' || say "  MERGE BY HAND: $dest is not plain JSON (comments?); add the hook from $src yourself"
 import json, sys
-src, dest = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
+src = json.load(open(sys.argv[1]))
+try:
+    dest = json.load(open(sys.argv[2]))
+except ValueError:
+    sys.exit(3)
+if not isinstance(dest, dict):
+    sys.exit(3)
 def merge(a, b):
     for k, v in a.items():
         if k not in b: b[k] = v
@@ -184,7 +224,10 @@ case ",$AGENTS," in *,cursor,*) merge_json "$TPL/cursor/hooks.json" .cursor/hook
 add_ignore() {
   if grep -qxF "$1" .gitignore 2>/dev/null; then return 0; fi
   act "ignore $1"
-  if [ -z "$DRY" ]; then printf '%s\n' "$1" >> .gitignore; fi
+  [ -n "$DRY" ] && return 0
+  # A last line without a newline would be glued to the entry being added.
+  if [ -s .gitignore ] && [ -n "$(tail -c 1 .gitignore)" ]; then printf '\n' >> .gitignore; fi
+  printf '%s\n' "$1" >> .gitignore
 }
 say "gitignore:"
 add_ignore ".env"
@@ -195,11 +238,32 @@ add_ignore ".va-rules/"
 add_ignore ".claude/settings.local.json"
 add_ignore "claude_desktop_config.json"
 
-if [ -z "$DRY" ]; then
-  chmod +x .githooks/* 2>/dev/null || true
-  git config core.hooksPath .githooks
-  say "  git hooks: core.hooksPath = .githooks"
+# ------------------------------------------------------------- git hooks ---
+say "git hooks:"
+HOOKS_PATH=$(git config core.hooksPath 2>/dev/null || true)
+[ -z "$DRY" ] && { chmod +x .githooks/* 2>/dev/null || true; }
+if [ -n "$HOOKS_PATH" ] && [ "$HOOKS_PATH" != .githooks ]; then
+  say "  WARNING: core.hooksPath is already '$HOOKS_PATH' (husky, lefthook or your own hooks)."
+  say "           It was left alone, so the checks do NOT run from git hooks yet. Either call"
+  say "           '.va/check fast' from your pre-commit hook and '.va/check push' from your"
+  say "           pre-push hook, or move your hooks into .githooks/ and run: .va/check install-hooks"
+else
+  for h in pre-commit pre-push; do
+    if [ -x ".git/hooks/$h" ]; then
+      say "  WARNING: .git/hooks/$h exists and stops running once hooks come from .githooks/."
+      say "           Move what it does into .githooks/$h."
+    fi
+  done
+  act "set    core.hooksPath = .githooks"
+  [ -z "$DRY" ] && git config core.hooksPath .githooks
 fi
+for h in pre-commit pre-push; do
+  if [ -f ".githooks/$h" ] && ! grep -q '\.va/check' ".githooks/$h"; then
+    say "  WARNING: .githooks/$h was already there and does not call .va/check."
+    prof=push; [ "$h" = pre-commit ] && prof=fast
+    say "           Add '.va/check $prof' to it."
+  fi
+done
 
 cat <<EOF
 

@@ -15,7 +15,7 @@
 - **Input validation — always.** Test that bad input is rejected and good input is accepted. Test boundary values (empty strings, zero, negative numbers, very long strings, special characters).
 - **Error handling paths — always.** Test what happens when things go wrong: network failures, missing data, invalid states, permission denied. The unhappy path is where most production bugs live.
 - **Security-relevant code — always.** Authentication, authorization, access control, data sanitization. If getting it wrong exposes user data, test it.
-- **Database operations — for Shared tier and above.** Test that data is saved correctly, retrieved correctly, and that constraints work as expected.
+- **Database operations — always.** Test that data is saved correctly, retrieved correctly, and that constraints work as expected.
 - **API endpoints — for Public tier and above.** Test that your API returns the right status codes, correct data, and proper error responses.
 
 ## What NOT to Test

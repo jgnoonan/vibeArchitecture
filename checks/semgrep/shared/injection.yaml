@@ -18,9 +18,53 @@ rules:
           - pattern: $OBJ.$METHOD(`...${$X}...`, ...)
           - pattern: $OBJ.$METHOD("..." + $X, ...)
           - pattern: $OBJ.$METHOD($X + "...", ...)
+          # The query is built into a variable first, then passed.
+          - patterns:
+              - pattern: $OBJ.$METHOD($Q, ...)
+              - pattern-either:
+                  - pattern-inside: |
+                      const $Q = `...${$X}...`;
+                      ...
+                  - pattern-inside: |
+                      let $Q = `...${$X}...`;
+                      ...
+                  - pattern-inside: |
+                      var $Q = `...${$X}...`;
+                      ...
+                  - pattern-inside: |
+                      const $Q = "..." + $X;
+                      ...
+                  - pattern-inside: |
+                      let $Q = "..." + $X;
+                      ...
+                  - pattern-inside: |
+                      var $Q = "..." + $X;
+                      ...
+                  - pattern-inside: |
+                      const $Q = $X + "...";
+                      ...
+                  - pattern-inside: |
+                      let $Q = $X + "...";
+                      ...
+                  - pattern-inside: |
+                      var $Q = $X + "...";
+                      ...
+                  - pattern-inside: |
+                      $Q = `...${$X}...`;
+                      ...
+                  - pattern-inside: |
+                      $Q = "..." + $X;
+                      ...
+                  - pattern-inside: |
+                      $Q += $X;
+                      ...
       - metavariable-regex:
           metavariable: $METHOD
           regex: ^(query|execute|raw|prepare|\$queryRawUnsafe|\$executeRawUnsafe|unsafe)$
+      # A module constant (TABLE, SCHEMA_NAME) is not user input.
+      - metavariable-regex:
+          metavariable: $X
+          regex: ^(?![A-Z][A-Z0-9_]*$)
 
   - id: va-sql-string-building-py
     languages: [python]
@@ -33,19 +77,45 @@ rules:
       va_rules: [SEC-004]
       cwe: "CWE-89: SQL Injection"
       confidence: MEDIUM
-    patterns:
-      - pattern-either:
-          - pattern: $OBJ.$METHOD(f"...", ...)
-          - pattern: $OBJ.$METHOD("..." % $X, ...)
-          - pattern: $OBJ.$METHOD("...".format(...), ...)
-          - pattern: $OBJ.$METHOD("..." + $X, ...)
-          - pattern: text(f"...", ...)
-          - pattern: text("..." % $X, ...)
-          - pattern: text("...".format(...), ...)
-          - pattern: text("..." + $X, ...)
-      - metavariable-regex:
-          metavariable: $METHOD
-          regex: ^(execute|executemany|executescript|raw|extra|read_sql|read_sql_query|text|mogrify)$
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: $OBJ.$METHOD(f"...{$X}...", ...)
+              - pattern: $OBJ.$METHOD("..." % $X, ...)
+              - pattern: $OBJ.$METHOD("...".format(...), ...)
+              - pattern: $OBJ.$METHOD("..." + $X, ...)
+              # The query is built into a variable first, then passed.
+              - patterns:
+                  - pattern: $OBJ.$METHOD($Q, ...)
+                  - pattern-either:
+                      - pattern-inside: |
+                          $Q = f"...{$X}..."
+                          ...
+                      - pattern-inside: |
+                          $Q = "..." % $X
+                          ...
+                      - pattern-inside: |
+                          $Q = "...".format(...)
+                          ...
+                      - pattern-inside: |
+                          $Q = "..." + $X
+                          ...
+                      - pattern-inside: |
+                          $Q += $X
+                          ...
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(execute|executemany|executescript|raw|extra|read_sql|read_sql_query|mogrify)$
+      # SQLAlchemy text(): matched through the import, so st.text()/other
+      # .text() methods are not SQL.
+      - pattern: sqlalchemy.text(f"...{$X}...", ...)
+      - pattern: sqlalchemy.text("..." % $X, ...)
+      - pattern: sqlalchemy.text("...".format(...), ...)
+      - pattern: sqlalchemy.text("..." + $X, ...)
+      - pattern: sqlalchemy.sql.text(f"...{$X}...", ...)
+      - pattern: sqlalchemy.sql.text("..." % $X, ...)
+      - pattern: sqlalchemy.sql.text("...".format(...), ...)
+      - pattern: sqlalchemy.sql.text("..." + $X, ...)
 
   # ---------------------------------------------------------------------------
   # SEC-005 XSS: raw HTML sinks fed with non-literal content
@@ -80,6 +150,11 @@ rules:
       - pattern-not: $E.outerHTML = "..."
       - pattern-not: $E.insertAdjacentHTML($P, "...")
       - pattern-not: document.write("...")
+      # Output of a sanitizer call (sanitizeHtml(x), DOMPurify.sanitize(x),
+      # purify.sanitize(x), escapeHtml(x)) is the fix, not the bug.
+      - metavariable-regex:
+          metavariable: $X
+          regex: ^(?!(?:[\w$]+\.)*[\w$]*(?i:saniti[sz]e|purify|escapeHtml)[\w$]*\s*\()
 
   - id: va-raw-html-sink-py
     languages: [python]
@@ -135,6 +210,43 @@ rules:
           - metavariable-regex:
               metavariable: $SPAWN
               regex: ^((child_process|cp|childProcess)\.)?(spawn|spawnSync|execFile|execFileSync)$
+      # spawn("sh", ["-c", cmd]) is a shell with extra steps.
+      - patterns:
+          - pattern-either:
+              - pattern: $SPAWN("$SH", ["-c", $X, ...], ...)
+              - pattern: $SPAWN("$SH", ["/c", $X, ...], ...)
+              - pattern: $SPAWN("$SH", ["-Command", $X, ...], ...)
+          - pattern-not: $SPAWN("$SH", [$FLAG, "...", ...], ...)
+          - metavariable-regex:
+              metavariable: $SPAWN
+              regex: ^((child_process|cp|childProcess)\.)?(spawn|spawnSync|execFile|execFileSync)$
+          - metavariable-regex:
+              metavariable: $SH
+              regex: ^(/bin/|/usr/bin/)?(sh|bash|zsh|dash|cmd|cmd\.exe|powershell|pwsh)$
+      # const execAsync = promisify(exec); execAsync(`ls ${dir}`)
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  const $EA = $PROMISIFY($EXEC);
+                  ...
+              - pattern-inside: |
+                  let $EA = $PROMISIFY($EXEC);
+                  ...
+              - pattern-inside: |
+                  var $EA = $PROMISIFY($EXEC);
+                  ...
+          - metavariable-regex:
+              metavariable: $PROMISIFY
+              regex: ^(util\.)?promisify$
+          - metavariable-regex:
+              metavariable: $EXEC
+              regex: ^((child_process|cp|childProcess)\.)?exec$
+          - pattern-either:
+              - pattern: $EA(`...${$X}...`, ...)
+              - patterns:
+                  - pattern: $EA($X, ...)
+                  - pattern-not: $EA("...", ...)
+                  - pattern-not: $EA(`...`, ...)
 
   - id: va-shell-command-building-py
     languages: [python]
@@ -153,6 +265,9 @@ rules:
           - pattern: os.popen($X, ...)
           - pattern: subprocess.$F($X, ..., shell=True, ...)
           - pattern: commands.getoutput($X)
+          - pattern: asyncio.create_subprocess_shell($X, ...)
+          - pattern: asyncio.subprocess.create_subprocess_shell($X, ...)
+      - pattern-not: asyncio.create_subprocess_shell("...", ...)
       - pattern-not: os.system("...")
       - pattern-not: os.popen("...", ...)
       - pattern-not: subprocess.$F("...", ..., shell=True, ...)
@@ -255,7 +370,7 @@ rules:
           - pattern: $F(...)
           - metavariable-regex:
               metavariable: $F
-              regex: (?i).*(safe|allow|valid|sanitiz|basename).*
+              regex: (?i)^(?!.*(unsafe|invalid|disallow|unsanit|unvalidat|not_?(safe|valid|allow))).*(safe|allow|valid|sanitiz|basename).*
     pattern-sinks:
       - patterns:
           - pattern-either:
@@ -303,7 +418,7 @@ rules:
           - pattern: $F(...)
           - metavariable-regex:
               metavariable: $F
-              regex: (?i).*(safe|allow|valid|sanitiz).*
+              regex: (?i)^(?!.*(unsafe|invalid|disallow|unsanit|unvalidat|not_?(safe|valid|allow))).*(safe|allow|valid|sanitiz).*
     pattern-sinks:
       - patterns:
           - pattern-either:
@@ -344,7 +459,17 @@ rules:
           - pattern: $F(...)
           - metavariable-regex:
               metavariable: $F
-              regex: (?i).*(safe|allow|valid|assert).*url.*|(?i).*url.*(safe|allow|valid).*
+              regex: (?i)^(?!.*(unsafe|invalid|disallow|unsanit|unvalidat|not_?(safe|valid|allow)))(.*(safe|allow|valid|assert).*url.*|.*url.*(safe|allow|valid).*)
+      # A fixed scheme+host (or a relative path, or a base URL from config)
+      # before the first interpolated value: the caller cannot pick the host.
+      # The "/" after the host is required: `https://api.example.com${x}` lets
+      # x = "@evil.example/" change the host.
+      - pattern-regex: '`(?:/(?![/\\])|https?://[\w.-]+(?::\d+)?/|\$\{(?:process\.env\.\w+|import\.meta\.env\.\w+|[A-Z][A-Z0-9_]*)\}/)[^`]*`'
+      - patterns:
+          - pattern: '"$PREFIX" + $REST'
+          - metavariable-regex:
+              metavariable: $PREFIX
+              regex: ^(/(?![/\\])|https?://[\w.-]+(:\d+)?/)
     pattern-sinks:
       - patterns:
           - pattern-either:
@@ -388,7 +513,15 @@ rules:
           - pattern: $F(...)
           - metavariable-regex:
               metavariable: $F
-              regex: (?i).*(safe|allow|valid|assert).*url.*|(?i).*url.*(safe|allow|valid).*
+              regex: (?i)^(?!.*(unsafe|invalid|disallow|unsanit|unvalidat|not_?(safe|valid|allow)))(.*(safe|allow|valid|assert).*url.*|.*url.*(safe|allow|valid).*)
+      # A fixed scheme+host (or a base URL from settings) before the first
+      # interpolated value: the caller cannot pick the host.
+      - pattern-regex: 'f"(?:https?://[\w.-]+(?::\d+)?/|\{(?:[A-Z][A-Z0-9_]*|settings\.[A-Z][A-Z0-9_]*)\}/)[^"\n]*"'
+      - patterns:
+          - pattern: '"$PREFIX" + $REST'
+          - metavariable-regex:
+              metavariable: $PREFIX
+              regex: ^https?://[\w.-]+(:\d+)?/
     pattern-sinks:
       - patterns:
           - pattern-either:
@@ -433,7 +566,7 @@ rules:
           - pattern: $F(...)
           - metavariable-regex:
               metavariable: $F
-              regex: (?i).*(safe|allow|valid|relative).*
+              regex: (?i)^(?!.*(unsafe|invalid|disallow|unsanit|unvalidat|not_?(safe|valid|allow))).*(safe|allow|valid|relative).*
     pattern-sinks:
       - patterns:
           - pattern-either:
@@ -474,7 +607,7 @@ rules:
           - pattern: $F(...)
           - metavariable-regex:
               metavariable: $F
-              regex: (?i).*(safe|allow|valid|relative).*
+              regex: (?i)^(?!.*(unsafe|invalid|disallow|unsanit|unvalidat|not_?(safe|valid|allow))).*(safe|allow|valid|relative).*
     pattern-sinks:
       - patterns:
           - pattern-either:
@@ -499,22 +632,39 @@ rules:
       va_rules: [SEC-009, SEC-010]
       cwe: "CWE-915: Mass Assignment"
       confidence: HIGH
-    pattern-either:
-      - pattern: $M.create($REQ.body, ...)
-      - pattern: $M.create({..., ...$REQ.body, ...}, ...)
-      - pattern: $M.build($REQ.body, ...)
-      - pattern: new $M($REQ.body)
-      - pattern: $M.update($REQ.body, ...)
-      - pattern: $M.findByIdAndUpdate($ID, $REQ.body, ...)
-      - pattern: $M.findOneAndUpdate($Q, $REQ.body, ...)
-      - pattern: $M.updateOne($Q, $REQ.body, ...)
-      - pattern: $M.updateMany($Q, $REQ.body, ...)
-      - pattern: Object.assign($OBJ, $REQ.body)
-      - pattern: '$P.$M.create({..., data: $REQ.body, ...})'
-      - pattern: '$P.$M.update({..., data: $REQ.body, ...})'
-      - pattern: '$P.$M.upsert({..., create: $REQ.body, ...})'
-      - pattern: '$P.$M.create({..., data: {..., ...$REQ.body, ...}, ...})'
-      - pattern: '$P.$M.update({..., data: {..., ...$REQ.body, ...}, ...})'
+    patterns:
+      # An incoming request object, not any object with a .body (an upstream
+      # fetch Response, a parsed message).
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: (?i)^([\w$]+\.)*(req|request)$
+      - pattern-either:
+          - pattern: $M.create($REQ.body, ...)
+          - pattern: $M.create({..., ...$REQ.body, ...}, ...)
+          - pattern: $M.build($REQ.body, ...)
+          - patterns:
+              - pattern: new $M($REQ.body)
+              # Web/Node built-ins that wrap a body are not models.
+              - metavariable-regex:
+                  metavariable: $M
+                  regex: ^(?!(Response|Request|Blob|File|Buffer|Uint8Array|ReadableStream|URLSearchParams|FormData|TextDecoder|Headers|Error|Map|Set|URL)$)
+          - patterns:
+              - pattern: $M.update($REQ.body, ...)
+              # hmac.update(req.body) / createHmac(...).update(req.body) is a
+              # webhook signature check, not a model update.
+              - metavariable-regex:
+                  metavariable: $M
+                  regex: ^(?!.*\bcreate(Hmac|Hash|Sign|Verify|Cipheriv|Decipheriv)\()(?!(?i:(.*\.)?(hmac|hash|hasher|digest|cipher|decipher|signer|verifier))$)
+          - pattern: $M.findByIdAndUpdate($ID, $REQ.body, ...)
+          - pattern: $M.findOneAndUpdate($Q, $REQ.body, ...)
+          - pattern: $M.updateOne($Q, $REQ.body, ...)
+          - pattern: $M.updateMany($Q, $REQ.body, ...)
+          - pattern: Object.assign($OBJ, $REQ.body)
+          - pattern: '$P.$M.create({..., data: $REQ.body, ...})'
+          - pattern: '$P.$M.update({..., data: $REQ.body, ...})'
+          - pattern: '$P.$M.upsert({..., create: $REQ.body, ...})'
+          - pattern: '$P.$M.create({..., data: {..., ...$REQ.body, ...}, ...})'
+          - pattern: '$P.$M.update({..., data: {..., ...$REQ.body, ...}, ...})'
 
   - id: va-mass-assignment-py
     languages: [python]
@@ -529,12 +679,19 @@ rules:
       cwe: "CWE-915: Mass Assignment"
       confidence: HIGH
     pattern-either:
-      - pattern: $M(**request.json)
-      - pattern: $M(**request.get_json(...))
-      - pattern: $M(**request.form)
-      - pattern: $M(**request.data)
-      - pattern: $M(**request.POST)
-      - pattern: $M(**request.POST.dict())
+      - patterns:
+          - pattern-either:
+              - pattern: $M(**request.json)
+              - pattern: $M(**request.get_json(...))
+              - pattern: $M(**request.form)
+              - pattern: $M(**request.data)
+              - pattern: $M(**request.POST)
+              - pattern: $M(**request.POST.dict())
+          # Unpacking into a validation schema (pydantic UserCreate, a
+          # dataclass DTO, a form) is the recommended fix, not the bug.
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(?![\w.]*(Schema|DTO|Dto|Create|Update|Patch|Request|Input|Payload|Form|Params|Body|In|Args)$)
       - pattern: $M.objects.create(**request.data)
       - pattern: $M.objects.create(**request.POST)
       - pattern: $M.objects.create(**request.POST.dict())

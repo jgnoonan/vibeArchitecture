@@ -8,8 +8,8 @@
 
 | Risk | Where vibeArchitecture covers it |
 |------|----------------------------------|
-| A01 Broken Access Control (incl. BOLA/IDOR, BFLA) | `rules/security.md` (Authorization; mass assignment rules in Input Validation), `rules/api.md` (Authentication and Authorization) |
-| A02 Security Misconfiguration (SSRF folded in) | `rules/security.md` (HTTPS and Transport Security; Server-Side Requests), `rules/infrastructure.md` (IaC scanning, Network Security), `guides/security/input-validation.md` (SSRF) |
+| A01 Broken Access Control (incl. BOLA/IDOR, BFLA; SSRF folded in) | `rules/security.md` (Authorization; mass assignment rules in Input Validation; Server-Side Requests), `rules/api.md` (Authentication and Authorization), `guides/security/input-validation.md` (SSRF) |
+| A02 Security Misconfiguration | `rules/security.md` (HTTPS and Transport Security), `rules/infrastructure.md` (IaC scanning, Network Security) |
 | A03 Software Supply Chain Failures | `rules/universal.md` (Dependencies), `rules/security.md` (Dependency Security), `guides/security/supply-chain.md`, `rules/compliance.md` (EU CRA — SBOM) |
 | A04 Cryptographic Failures | `rules/security.md` (Cryptography; Authentication — password hashing; HTTPS), `guides/security/cryptography.md`, `rules/data.md` (Sensitive Data), `rules/compliance.md` (Data Protection) |
 | A05 Injection | `rules/security.md` (Input Validation), `guides/security/input-validation.md`; for LLMs, `guides/multi-agent/llm-security.md` (LLM01) |
@@ -18,6 +18,23 @@
 | A08 Software or Data Integrity Failures | `rules/universal.md` (Dependencies — pinning, secret scanning), `guides/security/supply-chain.md` (provenance, SBOM), `rules/security.md` (Subresource Integrity), `rules/compliance.md` (PCI DSS 6.4.3/11.6.1) |
 | A09 Security Logging and Alerting Failures | `rules/observability.md`, `rules/compliance.md` (Audit Trails) |
 | A10 Mishandling of Exceptional Conditions | `rules/security.md` (fail-closed guards), `rules/universal.md` (Error Handling), `appendices/anti-patterns.md` (The Fail-Open Guard) |
+
+## OWASP API Security Top 10 (2023)
+
+The 2023 list is still the current edition.
+
+| Risk | Where vibeArchitecture covers it |
+|------|----------------------------------|
+| API1 Broken Object Level Authorization | `rules/security.md` (Authorization), `rules/api.md` (Authentication and Authorization) |
+| API2 Broken Authentication | `rules/security.md` (Authentication), `guides/api/api-security.md` (API Authentication Patterns) |
+| API3 Broken Object Property Level Authorization | `rules/security.md` (Input Validation — mass assignment), `rules/api.md` (Request and Response Hygiene) |
+| API4 Unrestricted Resource Consumption | `rules/api.md` (Rate Limiting, Pagination), `rules/security.md` (Abuse and Bot Controls) |
+| API5 Broken Function Level Authorization | `rules/security.md` (Authorization), `rules/api.md` (Authentication and Authorization) |
+| API6 Unrestricted Access to Sensitive Business Flows | `rules/security.md` (Abuse and Bot Controls) |
+| API7 Server Side Request Forgery | `rules/security.md` (Server-Side Requests) |
+| API8 Security Misconfiguration | `rules/security.md` (HTTPS and Transport Security), `rules/api.md` (Request and Response Hygiene, Error Handling) |
+| API9 Improper Inventory Management | `rules/api.md` (Versioning), `guides/api/api-versioning.md` |
+| API10 Unsafe Consumption of APIs | `rules/security.md` (Server-Side Requests), `rules/api.md` (Webhooks and Payments), `rules/reliability.md` |
 
 ## OWASP ASVS v5 (by chapter theme)
 
@@ -84,7 +101,13 @@ The mobile analog of ASVS. Verify with the companion MASTG (Mobile Application S
 | ASI09 Human-Agent Trust Exploitation | `guides/multi-agent/agentic-security.md` (ASI09), `rules/privacy.md` (Transparency & Retention) |
 | ASI10 Rogue Agents | `guides/multi-agent/agentic-security.md` (ASI10), `rules/multi-agent.md` (Agent Observability) |
 
+## OWASP AISVS 1.0 and Related Agent Security Lists
+
+The OWASP AI Security Verification Standard (AISVS) is the self-assessable AI counterpart of ASVS and MASVS, with chapters on agentic systems and MCP. It is not yet mapped chapter by chapter here; the closest coverage is `rules/multi-agent.md`, `guides/multi-agent/llm-security.md`, `guides/multi-agent/agentic-security.md`, and `guides/multi-agent/mcp-tool-patterns.md`. Two related OWASP lists are worth tracking: the Agentic Skills Top 10 (risks in agent skill packages, which this framework ships; see `guides/multi-agent/agentic-security.md`, ASI04) and the MCP Top 10 (still beta; do not map to it until final).
+
 ## NIST AI RMF 1.0 and AI 600-1 (Generative AI Profile)
+
+AI RMF 1.0 is the current final version. A 2.0 draft was released in December 2026 with comments due 8 February 2027; remap the functions below only when it is final.
 
 | Function | Where vibeArchitecture covers it |
 |----------|----------------------------------|
@@ -105,7 +128,7 @@ The mobile analog of ASVS. Verify with the companion MASTG (Mobile Application S
 
 ## NIST SSDF (SP 800-218 v1.1 and SP 800-218A; v1.2 in draft)
 
-SP 800-218A adds practices for AI model development and use; v1.2 (draft) is expected to fold them in — check the current version.
+SP 800-218A adds practices for AI model development and use; v1.2 was still a draft as of December 2026 and is expected to fold them in — check the current version.
 
 | Practice group | Where vibeArchitecture covers it |
 |----------------|----------------------------------|
@@ -115,19 +138,22 @@ SP 800-218A adds practices for AI model development and use; v1.2 (draft) is exp
 | RV — Respond to Vulnerabilities | `rules/universal.md` (Dependencies — prompt updates), `rules/observability.md` (Incident Preparedness), `guides/reliability/incident-response.md`, `rules/compliance.md` (EU CRA — coordinated disclosure and reporting deadlines) |
 | 800-218A — AI model and data practices | `rules/multi-agent.md` (Prompt Management, Testing Multi-Agent Systems), `guides/multi-agent/llm-security.md` (LLM04, LLM07) |
 
-## SLSA v1.1 (Supply-chain Levels for Software Artifacts)
+## SLSA v1.2 (Supply-chain Levels for Software Artifacts)
+
+v1.2 adds a Source Track alongside the Build Track; the Build levels are unchanged from v1.1.
 
 | Level | Where vibeArchitecture covers it |
 |-------|----------------------------------|
 | Build L1 — provenance exists | `guides/security/supply-chain.md` (SBOM and Artifact Provenance) |
 | Build L2 — hosted build, signed provenance | `guides/security/supply-chain.md` (CI/CD Pipeline Hygiene; keyless signing) |
 | Build L3 — hardened build platform | Not prescribed; `guides/security/supply-chain.md` (What Good Looks Like at Each Tier) points to it for Regulated tier |
+| Source Track — version-controlled source, preserved history, enforced branch controls, review | `rules/universal.md` (Version Control — branch protection, review), `rules/compliance.md` (SOC 2 — change management) |
 
 ## CIS Controls v8.1 (selected controls)
 
 | Control | Where vibeArchitecture covers it |
 |---------|----------------------------------|
-| 1–2 Inventory of assets and software | `guides/security/supply-chain.md` (SBOM), `rules/compliance.md` (HIPAA NPRM — asset inventory) |
+| 1–2 Inventory of assets and software | `guides/security/supply-chain.md` (SBOM), `rules/compliance.md` (HIPAA Security Rule NPRM — asset inventory) |
 | 3 Data protection | `rules/data.md` (Sensitive Data), `rules/compliance.md` (Data Protection), `rules/privacy.md` |
 | 4 Secure configuration | `rules/infrastructure.md`, `rules/security.md` (HTTPS and Transport Security) |
 | 5–6 Account and access control management | `rules/security.md` (Authentication, Authorization), `rules/compliance.md` (Access Control) |
@@ -156,9 +182,11 @@ SP 800-218A adds practices for AI model development and use; v1.2 (draft) is exp
 |------------|----------------------------------|
 | Secure-by-default, vulnerability handling, SBOM | `guides/security/supply-chain.md` (SBOM and Artifact Provenance), `rules/security.md` |
 | Coordinated vulnerability disclosure | `rules/compliance.md` (EU CRA), `guides/reliability/incident-response.md` |
-| 24 h / 72 h / 14-day reporting (from 11 Sep 2026) | `rules/compliance.md` (EU CRA), `rules/observability.md` (Incident Preparedness) |
+| 24 h early warning, 72 h notification, final report (live since 11 Sep 2026) | `rules/compliance.md` (EU CRA), `rules/observability.md` (Incident Preparedness) |
 | Security updates over the support period | `rules/universal.md` (Dependencies), `rules/mobile.md` (Updates and Compatibility) |
 
 ## Keeping This Current
 
 When a standard revises (OWASP updates roughly every four years; the LLM and Agentic Top 10 lists yearly), walk each row: does the referenced rules section still address the risk? Rows with no rules reference are the gap list for the next framework release.
+
+Pending revisions to watch (as of December 2026): NIST AI RMF 2.0 (draft); NIST SSDF 1.2 (draft); RFC 8725bis, which will replace RFC 8725 for JWT validation (in the RFC Editor queue); OAuth 2.1 and the IETF `RateLimit` headers (both still drafts); the HQC and FN-DSA post-quantum standards (no drafts yet); the OWASP MCP Top 10 (beta); and EN 301 549 v4.1.1 awaiting citation in the EU Official Journal. Regulatory dates: `guides/infrastructure/regulated-deployment.md` (Dates to Re-check Next).

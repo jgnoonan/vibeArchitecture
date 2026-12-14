@@ -61,6 +61,29 @@ git add -A
 expect fail "commit containing a GitHub token"     git commit -qm leak
 git reset -q --hard origin/main
 
+# The same secret through `git commit -a` and `git commit <path>`: git hands the
+# hook a temporary index for these, and that index is what must be scanned.
+printf 'const key = "%s";\n' "ghp_$(printf 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8')" >> src/db.js
+expect fail "commit -am containing a GitHub token"     git commit -qam leak
+expect fail "commit <path> containing a GitHub token"  git commit -qm leak src/db.js
+git reset -q --hard origin/main
+
+# A project command that exits 3 is a failure, never "not applicable".
+sed "s|^TEST_CMD=.*|TEST_CMD='exit 3'|" .va/config.sh > "$WORK/config.sh" && cp "$WORK/config.sh" .va/config.sh
+expect fail "test command that exits 3"            .va/check push
+git checkout -q .va/config.sh
+
+# A tag on a commit the remote already has can be pushed from any checkout.
+git tag v0.1 HEAD~1
+expect pass "push a tag on an already-pushed commit" git push -q origin v0.1
+
+# The diff base cannot be overridden through the environment at push time.
+git checkout -q -b feat
+printf 'exports.r = (cp, req) => cp.exec("ls " + req.query.dir);\n' > src/run2.js
+git add -A && git commit -qm feat >/dev/null 2>&1
+expect fail "push with VA_BASE=HEAD in the environment" env VA_BASE=HEAD git push -q -u origin feat
+git checkout -q main; git branch -q -D feat
+
 # Tracked .env must be rejected at pre-commit.
 echo "DB_PASSWORD=x" > .env.production && git add -f .env.production
 expect fail "commit tracking .env.production"      git commit -qm env
@@ -91,6 +114,19 @@ expect fail "baseline cannot be re-recorded"       .va/check baseline
 printf 'exports.r = (cp, req) => cp.exec("ls " + req.query.dir);\n' > src/admin.js
 git add -A && git commit -qm admin --no-verify >/dev/null 2>&1
 expect fail "full with a new finding past baseline" .va/check full
+
+# Installer: the tier survives --update, a bulleted Tier line is read, and a
+# .gitignore without a final newline is not corrupted.
+git init -q -b main "$WORK/app2"; cd "$WORK/app2" || exit 1
+printf 'node_modules' > .gitignore
+expect pass "install at business tier"             bash "$ROOT/checks/install.sh" --tier business --ci none
+expect pass "--update keeps the business rules"    sh -c 'bash "$1/checks/install.sh" --update && [ -d .va/semgrep/business ]' _ "$ROOT"
+expect pass ".gitignore entries stay separate"     sh -c 'git check-ignore -q node_modules/x && git check-ignore -q .env'
+git init -q -b main "$WORK/app3"; cd "$WORK/app3" || exit 1
+printf '# App\n\n- **Tier:** 4 (Business)\n' > PROJECT_PROFILE.md
+expect pass "bulleted, numbered Tier line is read" sh -c 'bash "$1/checks/install.sh" --ci none && [ -d .va/semgrep/business ]' _ "$ROOT"
+printf '# App\n\n**Tier:** Enterprise\n' > PROJECT_PROFILE.md; rm -rf .va
+expect fail "unreadable Tier line stops the install" bash "$ROOT/checks/install.sh" --ci none
 
 echo
 if [ $fail = 0 ]; then echo "checks templates: $n end-to-end cases pass"; else exit 1; fi

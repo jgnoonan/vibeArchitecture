@@ -1,6 +1,6 @@
 # Multi-Agent and LLM Rules
 
-> Applies to: Shared tier and above, when the project uses AI/LLM services. Sections marked **(multi-agent only)** apply when more than one agent, or an agent that spawns sub-agents, is involved; single-LLM projects can skip them.
+> Applies to: Shared tier and above, when the project uses AI/LLM services. The Cost Controls section applies at every tier, Personal included. Sections marked **(multi-agent only)** apply when more than one agent, or an agent that spawns sub-agents, is involved; single-LLM projects can skip them.
 > For detailed explanations: `guides/multi-agent/`, `guides/multi-agent/llm-security.md` (OWASP LLM Top 10; the canonical source for prompt injection), `guides/multi-agent/agentic-security.md` (OWASP Agentic Top 10; agent identity, memory poisoning, computer-use agents, kill switches), `guides/multi-agent/mcp-tool-patterns.md` (MCP / tool use).
 
 ## Agent Boundaries (multi-agent only)

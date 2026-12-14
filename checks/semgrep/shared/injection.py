@@ -1,4 +1,5 @@
 # Fixtures for injection.yaml. `ruleid:` lines must match; `ok:` lines must not.
+import asyncio
 import os
 import subprocess
 
@@ -113,3 +114,72 @@ def copy_allowed(user, data):
     # ok: va-mass-assignment-setattr
     for key in ("name", "email"):
         setattr(user, key, data[key])
+
+
+# --- 1.7.0: variants and false positives found in review ---
+def sql_variants(cur, st, name):
+    q = f"SELECT * FROM users WHERE name = '{request.args['n']}'"
+    # ruleid: va-sql-string-building-py
+    cur.execute(q)
+    q2 = "SELECT * FROM users WHERE name = '%s'" % name
+    # ruleid: va-sql-string-building-py
+    cur.execute(q2)
+    # ok: va-sql-string-building-py
+    st.text(f"Hello {name}")
+    # ok: va-sql-string-building-py
+    cur.execute(f"SELECT 1")
+    fixed = "SELECT * FROM users WHERE name = %s"
+    # ok: va-sql-string-building-py
+    cur.execute(fixed, (name,))
+
+
+async def shell_variants(name):
+    # ruleid: va-shell-command-building-py
+    await asyncio.create_subprocess_shell(f"convert {name} out.png")
+    # ok: va-shell-command-building-py
+    await asyncio.create_subprocess_shell("sync")
+    # ok: va-shell-command-building-py
+    await asyncio.create_subprocess_exec("convert", name, "out.png")
+
+
+@app.route("/file3")
+def get_file_unsafe():
+    name = request.args.get("name")
+    # ruleid: va-path-from-request-py
+    return send_file(unsafe_join("/srv/uploads", name))
+
+
+@app.route("/preview3", methods=["POST"])
+def preview_invalid():
+    # ruleid: va-ssrf-request-url-py
+    return requests.get(invalid_url_fallback(request.json["url"]), timeout=5).text
+
+
+@app.route("/done3")
+def done_disallowed():
+    # ruleid: va-open-redirect-py
+    return redirect(disallowed_target(request.args.get("next")))
+
+
+@app.route("/proxy/<uid>")
+def proxy(uid):
+    # ok: va-ssrf-request-url-py
+    r = requests.get(f"https://api.example.com/v1/users/{request.args['id']}", timeout=5)
+    # ok: va-ssrf-request-url-py
+    r2 = requests.get(f"{USERS_SERVICE}/users/{request.args['id']}", timeout=5)
+    # ruleid: va-ssrf-request-url-py
+    r3 = requests.get(f"https://{request.args['host']}/status", timeout=5)
+    return r.text
+
+
+@app.route("/users2", methods=["POST"])
+def create_user_validated():
+    # ok: va-mass-assignment-py
+    payload = UserCreate(**request.json)
+    # ok: va-mass-assignment-py
+    form = SignupForm(**request.form)
+    # ruleid: va-mass-assignment-py
+    account = Account(**request.form)
+    # ruleid: va-mass-assignment-py
+    User.query.filter_by(id=1).update(**request.json)
+    return "ok"

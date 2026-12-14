@@ -16,8 +16,13 @@ has() { printf '%s' "$headers" | grep -iq "^$1:"; }
 val() { printf '%s' "$headers" | grep -i "^$1:" | head -1 | cut -d: -f2- | tr -d '\r' | sed 's/^ *//'; }
 
 echo "== $url"
-code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "http://$host/") || code=000
-case "$code" in 301|302|307|308) ok "http:// redirects ($code)";; *) bad "http:// does not redirect to https (got $code)";; esac
+redir=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 15 "http://$host/") || redir="000 "
+code=${redir%% *}; to=${redir#* }
+case "$code" in
+  301|302|307|308)
+    case "$to" in https://*) ok "http:// redirects to https ($code)";; *) bad "http:// redirects ($code) but not to https: ${to:-no Location}";; esac ;;
+  *) bad "http:// does not redirect to https (got $code)";;
+esac
 has strict-transport-security && ok "Strict-Transport-Security" || bad "Strict-Transport-Security missing"
 if has content-security-policy; then
   csp=$(val content-security-policy)
@@ -30,14 +35,27 @@ fi
 has referrer-policy && ok "Referrer-Policy" || bad "Referrer-Policy missing"
 has permissions-policy && ok "Permissions-Policy" || bad "Permissions-Policy missing"
 has cross-origin-opener-policy && ok "Cross-Origin-Opener-Policy" || bad "Cross-Origin-Opener-Policy missing"
-printf '%s' "$headers" | grep -i '^set-cookie:' | while read -r c; do
-  printf '%s' "$c" | grep -iq 'secure' && printf '%s' "$c" | grep -iq 'httponly' && printf '%s' "$c" | grep -iq 'samesite' \
-    || echo "  FAIL  cookie without Secure/HttpOnly/SameSite: $(printf '%s' "$c" | cut -d= -f1 | cut -d: -f2)"
-done | grep -q FAIL && { bad "cookie flags (see above)"; }
+# Attributes are matched after a ";" so a __Secure- name prefix does not count as the Secure flag.
+while IFS= read -r c; do
+  [ -z "$c" ] && continue
+  printf '%s' "$c" | grep -Eiq ';[[:space:]]*secure([[:space:]]*;|[[:space:]]*$)' \
+    && printf '%s' "$c" | grep -Eiq ';[[:space:]]*httponly([[:space:]]*;|[[:space:]]*$)' \
+    && printf '%s' "$c" | grep -Eiq ';[[:space:]]*samesite=' \
+    || bad "cookie without Secure/HttpOnly/SameSite: $(printf '%s' "$c" | cut -d= -f1 | cut -d: -f2 | sed 's/^ *//')"
+done <<COOKIES
+$(printf '%s' "$headers" | grep -i '^set-cookie:' | tr -d '\r')
+COOKIES
 
 if [ -n "$auth_path" ]; then
-  echo "== $url$auth_path (authenticated route)"
-  h2=$(curl -sS -o /dev/null -D - --max-time 15 "${url%/}$auth_path")
+  # Without credentials this only sees the login redirect or the 401. Set
+  # SMOKE_AUTH_HEADER (for example "Cookie: session=...") to test the real response.
+  if [ -n "${SMOKE_AUTH_HEADER:-}" ]; then
+    echo "== $url$auth_path (authenticated route, with SMOKE_AUTH_HEADER)"
+    h2=$(curl -sS -o /dev/null -D - --max-time 15 -H "$SMOKE_AUTH_HEADER" "${url%/}$auth_path")
+  else
+    echo "== $url$auth_path (authenticated route, requested WITHOUT credentials: set SMOKE_AUTH_HEADER)"
+    h2=$(curl -sS -o /dev/null -D - --max-time 15 "${url%/}$auth_path")
+  fi
   printf '%s' "$h2" | grep -i '^cache-control:' | grep -Eiq 'no-store|private' && ok "Cache-Control private/no-store" \
     || bad "authenticated route is cacheable (send Cache-Control: private, no-store)"
 fi

@@ -6,7 +6,7 @@ va-checks:
   image: debian:bookworm-slim
   variables:
     GIT_DEPTH: "0" # full history for the secret scan and the diff base
-    MISE_VERSION: "v2026.9.15"
+    MISE_VERSION: "v2026.12.8" # keep current: older mise releases have security advisories
   before_script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git python3 bash >/dev/null
     - curl -fsSL https://mise.run | sh
@@ -14,6 +14,13 @@ va-checks:
     - mise install
     # Install your project's dependencies here so lint and tests can run.
   script:
+    # On the default branch, compare with the previous pipeline's commit so edits to
+    # applied migrations are caught there too (merge requests set their own base).
+    - |
+      if [ -z "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}" ] && [ -n "${CI_COMMIT_BEFORE_SHA:-}" ] \
+         && [ "$CI_COMMIT_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+        export VA_BASE="$CI_COMMIT_BEFORE_SHA"
+      fi
     - .va/check full
   artifacts:
     when: always
