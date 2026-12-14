@@ -1,0 +1,37 @@
+name: Guard (macOS)
+
+# The agent guard runs under macOS's BSD sed and /bin/sh too. Kept out of the
+# Validate workflow so a slow macOS runner queue never holds that run open: this
+# runs only when the guard or its tests change, or on demand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "checks/templates/.va/hooks/guard.sh"
+      - "scripts/test-guard.sh"
+      - ".github/workflows/guard-macos.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "checks/templates/.va/hooks/guard.sh"
+      - "scripts/test-guard.sh"
+      - ".github/workflows/guard-macos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard-macos:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Agent guard (BSD userland)
+        run: bash scripts/test-guard.sh

@@ -52,7 +52,7 @@ To require verified commits on the default branch, a repo admin can enable **Bra
 
 ## Local Checks
 
-CI runs six jobs on every push and pull request (`.github/workflows/validate.yml`): sync, markdown lint, links, rules (matrix, Semgrep rule tests, agent guard, shellcheck), checks-e2e (installs the checks into a scratch project and plants violations), and security (gitleaks, actionlint, zizmor on this repo). `scripts/check.sh` runs all but the link check and the end-to-end test locally, and is what the pre-push hook runs (`git config core.hooksPath .githooks`). Individually:
+CI runs six jobs on every push and pull request (`.github/workflows/validate.yml`): sync, markdown lint, links, rules (matrix, Semgrep rule tests, agent guard, shellcheck), checks-e2e (installs the checks into a scratch project and plants violations), and security (gitleaks, actionlint, zizmor on this repo). A separate workflow (`.github/workflows/guard-macos.yml`) re-runs the agent guard tests on macOS, only when the guard or its tests change or when started by hand. `scripts/check.sh` runs all but the link check and the end-to-end test locally, and is what the pre-push hook runs (`git config core.hooksPath .githooks`). Individually:
 
 | Check | Command | Notes |
 |-------|---------|-------|
