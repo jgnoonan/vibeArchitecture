@@ -4,6 +4,16 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Wait a week after a release before proposing it, so a bad or compromised
+    # release has time to be caught and pulled.
+    cooldown:
+      default-days: 7
+    # One pull request for all action bumps. Run ./scripts/sync.sh on it before
+    # merging: it copies the new pins into checks/templates/github.
+    groups:
+      actions:
+        patterns:
+          - "*"
     labels:
       - "dependencies"
       - "ci"
