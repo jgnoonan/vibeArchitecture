@@ -36,7 +36,7 @@ jobs:
         with:
           fetch-depth: 0 # full history for the secret scan and the diff base
           persist-credentials: false
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       # Install your project's dependencies here (npm ci, uv sync, ...) so lint and
       # tests can run, or pin the runtime in mise.toml.
       - name: Run checks

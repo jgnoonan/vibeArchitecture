@@ -9,6 +9,7 @@
 #   integrations/AGENTS.md         -> integrations/CLAUDE.md
 #                                     integrations/android-studio/AGENTS.md
 #                                     integrations/cursor/vibeArchitecture.mdc  (mdc frontmatter + AGENTS body)
+#   .github/workflows action pins  -> checks/templates/github/*.yml  (actions used in both)
 #
 # Usage:
 #   ./scripts/sync.sh          # apply sync
@@ -23,7 +24,7 @@ case "${1:-}" in
   "") ;;
   --check) CHECK=true ;;
   -h|--help)
-    sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   *)
@@ -200,12 +201,29 @@ while IFS= read -r line; do
     FAILED=true
   fi
 done < <(sed -n '/^\[tools\]/,$p' "$ROOT/checks/templates/mise.toml" | sed 's/[[:space:]]*#.*//' | grep -E '^[a-z-]+ = ')
+# Action pins are copied from .github/workflows (which Dependabot bumps) into
+# the templates, version comment included.
 while IFS= read -r use; do
   action=${use%%@*}
-  ours=$(grep -rhoE "$action@[0-9a-f]{40}" "$ROOT/.github/workflows" || true)
-  if [[ -n "$ours" ]] && ! grep -qxF "$use" <<<"$ours"; then
+  ours=$(grep -rhoE "$action@[0-9a-f]{40}" "$ROOT/.github/workflows" | sort -u || true)
+  if [[ -z "$ours" ]] || grep -qxF "$use" <<<"$ours"; then
+    continue
+  fi
+  if $CHECK; then
     echo "Pin drift: checks/templates/github pins $use, which .github/workflows does not use." >&2
     FAILED=true
+  elif [[ $(wc -l <<<"$ours") -ne 1 ]]; then
+    echo "Pin drift: .github/workflows pins $action at more than one commit; cannot pick one for checks/templates/github." >&2
+    FAILED=true
+  else
+    ours_full=$(grep -rhoE "$ours([[:space:]]+#.*)?\$" "$ROOT/.github/workflows" | sort -u | head -1)
+    while IFS= read -r f; do
+      tmp=$(mktemp)
+      TMP_FILES+=("$tmp")
+      sed "s|$use\\([[:space:]]*#.*\\)\\{0,1\\}\$|$ours_full|" "$f" > "$tmp"
+      cat "$tmp" > "$f"
+      echo "Updated pin: ${f#"$ROOT"/} now uses $ours_full"
+    done < <(grep -rlF "$use" "$ROOT/checks/templates/github")
   fi
 done < <(grep -rhoE '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}' "$ROOT/checks/templates/github" | sort -u)
 
