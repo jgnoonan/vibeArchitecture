@@ -4,13 +4,125 @@
 
 AI coding tools build fast. But they don't think about security, data protection, or what happens when real users show up. That's how you end up with API keys anyone can steal, passwords stored in plain text, and apps that break the moment two people use them at the same time.
 
-vibeArchitecture fixes this. It's a set of instructions your AI reads before writing code — so it builds things properly from the start. You don't need to understand any of it. Your AI does the work.
+vibeArchitecture is two things:
+
+- **Rules your AI reads before it writes code.** It asks what you're building, then applies the security, data, and reliability practices that fit: light for a personal project, strict for an app that takes payments.
+- **Checks that don't rely on the AI remembering.** Once you turn them on, a secret scan, a dependency audit, and 80+ code patterns run on every commit, on push, and in CI. Hooks for Claude Code and Cursor block the usual ways of switching the checks off to get to green.
+
+You don't have to be an engineer to use it; your AI does the work. If you are one, see [Under the Hood](#under-the-hood).
+
+---
+
+## The Difference
+
+**The prompt:** *"Build me a login API for my recipe sharing app. Users sign up with email and password."*
+
+**Without vibeArchitecture**, the code looks fine and works:
+
+```javascript
+router.post('/login', async (req, res) => {
+  const { email, password } = req.body;
+  const user = await db.query(
+    `SELECT * FROM users WHERE email = '${email}' AND password = '${password}'`
+  );
+  if (user.rows.length) {
+    res.json({ token: jwt.sign({ id: user.rows[0].id }, 'my-secret-key-123') });
+  } else {
+    res.status(401).json({ error: 'Invalid credentials' });
+  }
+});
+```
+
+It also has SQL built from user input, passwords stored in plain text, and a signing secret sitting in the source code.
+
+**With vibeArchitecture**, the AI asks who will use the app first, then follows its rules for that level:
+
+- It uses an established authentication library instead of writing login by hand
+- Passwords are hashed with a memory-hard function, and the secret comes from the environment
+- Login and signup are rate limited, and sessions live in `httpOnly` cookies
+- If one of the patterns above reaches a commit anyway, the automated checks (when installed) flag it
+
+This is a condensed illustration. The full version, with the code on both sides, is in [examples/before-and-after.md](examples/before-and-after.md).
+
+---
+
+## Try It in One Minute
+
+Nothing to install. Copy this into Claude, Cursor, Copilot, Codex, or any other AI coding tool:
+
+> **Read https://raw.githubusercontent.com/jgnoonan/vibeArchitecture/v1.7.0/BOOTSTRAP.md and follow its instructions before we start building. Ask me the intake questions first.**
+
+Your AI asks a few questions about what you're building (about five minutes), then builds with the right guardrails. To keep it on in every project, or to add the automated checks, see [Get Started](#get-started).
+
+> **Note:** this relies on your AI tool being able to fetch a URL. If it says it can't open the link, use [Option C](#option-c-full-setup): download the framework into your project and point the AI at the local `BOOTSTRAP.md` or `ARCHITECT.md` instead.
+
+---
+
+## See It In Action
+
+New here? These three files show exactly what changes after vibeArchitecture is active:
+
+| | |
+|--|--|
+| **[5-minute walkthrough](examples/first-success-walkthrough.md)** | Prompt → intake questions → profile → first feature |
+| **[Sample PROJECT_PROFILE.md](examples/sample-PROJECT_PROFILE.md)** | What the AI generates after intake (Recipe Box, Shared tier) |
+| **[Before / after code](examples/before-and-after.md)** | Same login API request — with and without guardrails |
+
+No install needed to read them. To try it yourself, paste the [prompt above](#try-it-in-one-minute) into any AI coding tool.
+
+---
+
+## What It Actually Does
+
+**1. Asks your AI the right questions first.**
+Before writing a single line of code, your AI asks what you're building, who will use it, and what data is involved. A personal project gets light guidance. An app handling payments gets serious guardrails.
+
+**2. Enforces best practices automatically.**
+Your AI follows rules that experienced engineers learned the hard way — proper security, input validation, error handling, database design, and deployment practices. You don't need to know what these are. The AI just does them.
+
+**3. Catches problems before they matter.**
+Missing input validation? The AI won't skip it. Hardcoded API keys? The AI will use environment variables instead. No error handling? The AI adds it. The same mistakes that take down real apps are prevented before they start.
+
+**4. Checks what actually gets committed.**
+Rules in a conversation can be forgotten. Automated checks run every time code is committed and pushed, and again in CI: leaked keys, vulnerable packages, and 80+ code patterns that break vibeArchitecture's rules (SQL built from user input, tokens in localStorage, passwords hashed with SHA-256, money stored as floats), mostly for JavaScript/TypeScript and Python. Agent hooks for Claude Code and Cursor block the usual ways of switching the checks off to get to green, and once CI is a required check, nobody can merge around them.
+
+---
+
+## What Happens Without It
+
+These are real patterns in AI-generated code:
+
+- **API keys in the source code** — visible to anyone who inspects the page or reads the repository
+- **No input validation** — a single malicious form submission can delete your database
+- **Passwords stored in plain text** — one data breach and every user's password is exposed
+- **No error handling** — one failed API call crashes the entire app
+- **No rate limiting** — a bot hits your API 10,000 times per minute and you get a $2,000 cloud bill
+
+vibeArchitecture is built to stop these before they ship. It steers the AI as it writes the code, and the optional checks catch what slips through. Neither is a guarantee, so reviewing what the AI produces still matters.
+
+---
+
+## Five Levels of Guidance
+
+Not every project needs the same rigor. The intake conversation determines the right level:
+
+| Level | Who's Using It | Example | What's Enforced |
+|-------|---------------|---------|-----------------|
+| **Personal** | Just you | A todo app, a personal dashboard | Basic hygiene |
+| **Shared** | People you know | A family app, a team tool | + Security, data protection, testing |
+| **Public** | Anyone online | A blog, a community forum | + API design, accessibility |
+| **Business** | Paying customers | A SaaS product, an e-commerce store | + Reliability, infrastructure, monitoring, performance (system design when you're an experienced developer or the codebase is already complex) |
+| **Regulated** | Legal requirements | Healthcare, finance | + Compliance, audit logging |
+
+Each level builds on the one below it.
+
+**Plus a privacy overlay.** Independent of tier, if your app stores personal data about other people — or any of your users are in the EU, UK, or California — the AI also applies data-subject-rights rules (data export, deletion on request, consent). GDPR and CCPA are triggered by *who your users are*, not by how big the app is, so even a small Public app gets these.
 
 ---
 
 ## Get Started
 
-Pick the row that sounds like you. Each path ends the same way: your AI asks a few questions about what you're building (about five minutes), then builds with the right guardrails.
+Three ways to use it. Pick the row that sounds like you. Each path ends the same way: your AI asks a few questions about what you're building (about five minutes), then builds with the right guardrails.
 
 | If you... | Use |
 |---|---|
@@ -52,13 +164,7 @@ The skill carries the rules and the intake. For the detailed guides, the checkli
 
 ### Option B: Paste one prompt (any AI tool)
 
-Copy this into Claude, Cursor, Copilot, Codex, or any other AI coding tool:
-
-> **Read https://raw.githubusercontent.com/jgnoonan/vibeArchitecture/v1.7.0/BOOTSTRAP.md and follow its instructions before we start building. Ask me the intake questions first.**
-
-That's it. The link points at a tagged release, so what your AI reads doesn't change underneath you; see [UPGRADING.md](UPGRADING.md) when a new version comes out.
-
-> **Note:** this relies on your AI tool being able to fetch a URL. If it says it can't open the link, use **Option C** — download the framework into your project and point the AI at the local `BOOTSTRAP.md` or `ARCHITECT.md` instead.
+This is the prompt under [Try It in One Minute](#try-it-in-one-minute) at the top of this page. The link in it points at a tagged release, so what your AI reads doesn't change underneath you; see [UPGRADING.md](UPGRADING.md) when a new version comes out.
 
 ### Option C: Full setup
 
@@ -144,72 +250,7 @@ Releases are tagged (`v1.7.0`, `v1.6.0`, ...) and listed in [CHANGELOG.md](CHANG
 
 ---
 
-## See It In Action
-
-New here? These three files show exactly what changes after vibeArchitecture is active:
-
-| | |
-|--|--|
-| **[5-minute walkthrough](examples/first-success-walkthrough.md)** | Prompt → intake questions → profile → first feature |
-| **[Sample PROJECT_PROFILE.md](examples/sample-PROJECT_PROFILE.md)** | What the AI generates after intake (Recipe Box, Shared tier) |
-| **[Before / after code](examples/before-and-after.md)** | Same login API request — with and without guardrails |
-
-No install needed to read them. To try it yourself, paste the [Option B prompt](#option-b-paste-one-prompt-any-ai-tool) into any AI coding tool.
-
----
-
-## What It Actually Does
-
-**1. Asks your AI the right questions first.**
-Before writing a single line of code, your AI asks what you're building, who will use it, and what data is involved. A personal project gets light guidance. An app handling payments gets serious guardrails.
-
-**2. Enforces best practices automatically.**
-Your AI follows rules that experienced engineers learned the hard way — proper security, input validation, error handling, database design, and deployment practices. You don't need to know what these are. The AI just does them.
-
-**3. Catches problems before they matter.**
-Missing input validation? The AI won't skip it. Hardcoded API keys? The AI will use environment variables instead. No error handling? The AI adds it. The same mistakes that take down real apps are prevented before they start.
-
-**4. Checks what actually gets committed.**
-Rules in a conversation can be forgotten. Automated checks run every time code is committed and pushed, and again in CI: leaked keys, vulnerable packages, and 80+ code patterns that break vibeArchitecture's rules (SQL built from user input, tokens in localStorage, passwords hashed with SHA-256, money stored as floats), mostly for JavaScript/TypeScript and Python. Agent hooks for Claude Code and Cursor block the usual ways of switching the checks off to get to green, and once CI is a required check, nobody can merge around them.
-
----
-
-## What Happens Without It
-
-These are real patterns in AI-generated code:
-
-- **API keys in the source code** — visible to anyone who inspects the page or reads the repository
-- **No input validation** — a single malicious form submission can delete your database
-- **Passwords stored in plain text** — one data breach and every user's password is exposed
-- **No error handling** — one failed API call crashes the entire app
-- **No rate limiting** — a bot hits your API 10,000 times per minute and you get a $2,000 cloud bill
-
-vibeArchitecture is built to stop these before they ship. It steers the AI as it writes the code, and the optional checks catch what slips through. Neither is a guarantee, so reviewing what the AI produces still matters.
-
----
-
-## Five Levels of Guidance
-
-Not every project needs the same rigor. The intake conversation determines the right level:
-
-| Level | Who's Using It | Example | What's Enforced |
-|-------|---------------|---------|-----------------|
-| **Personal** | Just you | A todo app, a personal dashboard | Basic hygiene |
-| **Shared** | People you know | A family app, a team tool | + Security, data protection, testing |
-| **Public** | Anyone online | A blog, a community forum | + API design, accessibility |
-| **Business** | Paying customers | A SaaS product, an e-commerce store | + Reliability, infrastructure, monitoring, performance (system design when you're an experienced developer or the codebase is already complex) |
-| **Regulated** | Legal requirements | Healthcare, finance | + Compliance, audit logging |
-
-Each level builds on the one below it.
-
-**Plus a privacy overlay.** Independent of tier, if your app stores personal data about other people — or any of your users are in the EU, UK, or California — the AI also applies data-subject-rights rules (data export, deletion on request, consent). GDPR and CCPA are triggered by *who your users are*, not by how big the app is, so even a small Public app gets these.
-
----
-
-<details>
-<summary><strong>For developers: technical details</strong></summary>
-
-### How It Works Under the Hood
+## Under the Hood
 
 vibeArchitecture is a set of Markdown files your AI agent reads, plus optional automated checks built on standard open-source scanners. No build step, no lock-in.
 
@@ -237,7 +278,8 @@ Conditional rule sets add to these when they apply: privacy overlay ~2,200, mult
 
 Rules and guides exist for: security (including SSRF, CSRF, MFA, auth with passkeys/OAuth, fail-closed guards, device-scoped authorization, abuse/bot controls, threat modeling, secrets management, input validation, and client state management), cryptography and end-to-end encryption (including hybrid post-quantum key agreement against harvest-now-decrypt-later), data integrity, schema design and data lifecycle, data privacy (GDPR/CCPA data-subject rights, plus metadata-plane auditing for privacy-marketed products), testing (unit/integration strategy, testing AI systems, and adversarial review of AI-built codebases with an assurance register), API design and versioning, payment/webhook integration, accessibility (web and native mobile), reliability (failure modes, resilience patterns, high availability, concurrency, incident response), infrastructure (cloud fundamentals, containers, deployment, serverless/edge realities, regulated deployment), local-first and peer-to-peer architectures, real-time patterns, async patterns, observability (logging, monitoring), performance (caching, database performance, scaling, search architecture), system design and architecture styles, multi-agent/LLM systems (including the OWASP LLM Top 10 2026 and Agentic Top 10, MCP patterns, orchestration, agent observability, agent sandboxing, and agentic security — `guides/multi-agent/agentic-security.md`), mobile-native apps (including app-store review and push-payload privacy), day-2 operations (cost management, runbooks, email deliverability, internationalization), supply chain security (including SBOM and SAST), automated checks (secret scanning, dependency audit, vibeArchitecture Semgrep rules, git and agent hooks, CI templates, baselines, and a verification matrix for every rule), and compliance (GDPR, EU AI Act, EU Cyber Resilience Act, HIPAA, PCI-DSS, SOC 2). See `appendices/standards-mapping.md` for how the rules line up with OWASP (Top 10 2025, LLM 2026, Agentic 2026), ASVS 5, MASVS 2, NIST SSDF, NIST AI RMF, SLSA, and CIS Controls.
 
-### File Structure
+<details>
+<summary><strong>File structure</strong></summary>
 
 ```
 vibeArchitecture/
